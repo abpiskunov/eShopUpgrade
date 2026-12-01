@@ -36,6 +36,10 @@ namespace eShopLegacyMVC.Modules
 
             builder.RegisterType<CatalogItemHiLoGenerator>()
                 .SingleInstance();
+
+            builder.RegisterType<ServiceBusQueueMessageSender>()
+                .As<IQueueMessageSender>()
+                .SingleInstance();
         }
     }
 }

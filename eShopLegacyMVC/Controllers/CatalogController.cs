@@ -1,8 +1,8 @@
 ﻿using System.Collections.Generic;
-using System.Configuration;
-using System.Messaging;
+using System.IO;
 using System.Net;
 using System.Web.Mvc;
+using System.Xml.Serialization;
 using eShopLegacyMVC.Models;
 using eShopLegacyMVC.Services;
 using log4net;
@@ -14,10 +14,12 @@ namespace eShopLegacyMVC.Controllers
         private static readonly ILog _log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
         private ICatalogService service;
+        private readonly IQueueMessageSender messageSender;
 
-        public CatalogController(ICatalogService service)
+        public CatalogController(ICatalogService service, IQueueMessageSender messageSender)
         {
             this.service = service;
+            this.messageSender = messageSender;
         }
 
         // GET /[?pageSize=3&pageIndex=10]
@@ -78,17 +80,15 @@ namespace eShopLegacyMVC.Controllers
 
         private void QueueItemCreatedMessage(CatalogItem catalogItem)
         {
-            using (var queue = new MessageQueue(ConfigurationManager.AppSettings["NewItemQueuePath"]))
+            // Same XML shape that XmlMessageFormatter produced for the MSMQ message.
+            string body;
+            using (var writer = new StringWriter())
             {
-                var message = new Message
-                {
-                    Formatter = new XmlMessageFormatter(new[] { typeof(CatalogItem) }),
-                    Body = catalogItem,
-                    Label = "New catalog item"
-                };
-
-                queue.Send(message);
+                new XmlSerializer(typeof(CatalogItem)).Serialize(writer, catalogItem);
+                body = writer.ToString();
             }
+
+            messageSender.Send("New catalog item", "application/xml", body);
         }
 
         // GET: Catalog/Edit/5

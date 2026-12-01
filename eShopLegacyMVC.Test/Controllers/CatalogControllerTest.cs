@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Net;
 using System.Web.Mvc;
+using System.Xml.Serialization;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using eShopLegacyMVC.Controllers;
@@ -16,13 +18,15 @@ namespace eShopLegacyMVC.Test.Controllers
     public class CatalogControllerTest
     {
         private Mock<ICatalogService> _mockCatalogService;
+        private Mock<IQueueMessageSender> _mockSender;
         private CatalogController _controller;
 
         [TestInitialize]
         public void Setup()
         {
             _mockCatalogService = new Mock<ICatalogService>();
-            _controller = new CatalogController(_mockCatalogService.Object);
+            _mockSender = new Mock<IQueueMessageSender>();
+            _controller = new CatalogController(_mockCatalogService.Object, _mockSender.Object);
         }
 
         [TestMethod]
@@ -94,6 +98,52 @@ namespace eShopLegacyMVC.Test.Controllers
             Assert.IsNotNull(result.ViewBag.CatalogTypeId);
         }
 
+        [TestMethod]
+        public void Create_Post_WithValidModel_CreatesItem_SendsOneXmlMessage_AndRedirectsToIndex()
+        {
+            // Arrange
+            var catalogItem = new CatalogItem { Name = "Widget", Price = 12.5m, CatalogTypeId = 2, CatalogBrandId = 3 };
+            string subject = null, contentType = null, body = null;
+            int sendCount = 0;
+            _mockSender.Setup(s => s.Send(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+                .Callback<string, string, string>((sub, ct, b) => { sendCount++; subject = sub; contentType = ct; body = b; });
+
+            // Act
+            var result = _controller.Create(catalogItem) as RedirectToRouteResult;
+
+            // Assert
+            _mockCatalogService.Verify(s => s.CreateCatalogItem(catalogItem), Times.Once());
+            Assert.AreEqual(1, sendCount);
+            Assert.AreEqual("New catalog item", subject);
+            Assert.AreEqual("application/xml", contentType);
+            CatalogItem sent;
+            using (var reader = new StringReader(body))
+            {
+                sent = (CatalogItem)new XmlSerializer(typeof(CatalogItem)).Deserialize(reader);
+            }
+            Assert.AreEqual("Widget", sent.Name);
+            Assert.AreEqual(12.5m, sent.Price);
+            Assert.AreEqual(2, sent.CatalogTypeId);
+            Assert.AreEqual(3, sent.CatalogBrandId);
+            Assert.IsNotNull(result);
+            Assert.AreEqual("Index", result.RouteValues["action"]);
+        }
+
+        [TestMethod]
+        public void Create_Post_WithInvalidModel_DoesNotSendMessage()
+        {
+            // Arrange
+            _mockCatalogService.Setup(s => s.GetCatalogBrands()).Returns(new List<CatalogBrand>());
+            _mockCatalogService.Setup(s => s.GetCatalogTypes()).Returns(new List<CatalogType>());
+            _controller.ModelState.AddModelError("Name", "Required");
+
+            // Act
+            _controller.Create(new CatalogItem());
+
+            // Assert
+            _mockSender.Verify(s => s.Send(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never());
+            _mockCatalogService.Verify(s => s.CreateCatalogItem(It.IsAny<CatalogItem>()), Times.Never());
+        }
         [TestMethod]
         public void Edit_Get_WithNullId_ReturnsBadRequest()
         {
