@@ -16,13 +16,45 @@ namespace eShopLegacyMVC.Test.Controllers
     public class CatalogControllerTest
     {
         private Mock<ICatalogService> _mockCatalogService;
+        private Mock<ICatalogItemMessageSender> _mockMessageSender;
         private CatalogController _controller;
 
         [TestInitialize]
         public void Setup()
         {
             _mockCatalogService = new Mock<ICatalogService>();
-            _controller = new CatalogController(_mockCatalogService.Object);
+            _mockMessageSender = new Mock<ICatalogItemMessageSender>();
+            _controller = new CatalogController(_mockCatalogService.Object, _mockMessageSender.Object);
+        }
+
+        [TestMethod]
+        public void Create_Post_WithValidModel_CreatesItem_SendsMessage_AndRedirects()
+        {
+            // Arrange
+            var catalogItem = new CatalogItem { Id = 1, Name = "Item" };
+
+            // Act
+            var result = _controller.Create(catalogItem) as RedirectToRouteResult;
+
+            // Assert
+            Assert.IsNotNull(result);
+            Assert.AreEqual("Index", result.RouteValues["action"]);
+            _mockCatalogService.Verify(s => s.CreateCatalogItem(catalogItem), Times.Once);
+            _mockMessageSender.Verify(s => s.SendItemCreated(catalogItem), Times.Once);
+        }
+
+        [TestMethod]
+        public void Create_Post_WithInvalidModel_DoesNotSendMessage()
+        {
+            // Arrange
+            var catalogItem = new CatalogItem { Id = 1 };
+            _controller.ModelState.AddModelError("Name", "Required");
+
+            // Act
+            _controller.Create(catalogItem);
+
+            // Assert
+            _mockMessageSender.Verify(s => s.SendItemCreated(It.IsAny<CatalogItem>()), Times.Never);
         }
 
         [TestMethod]
