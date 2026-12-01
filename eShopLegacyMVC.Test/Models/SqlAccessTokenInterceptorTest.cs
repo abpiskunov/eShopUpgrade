@@ -11,7 +11,8 @@ namespace eShopLegacyMVC.Test.Models
         private class FakeTokenProvider : IAccessTokenProvider
         {
             public int Calls;
-            public string GetAccessToken() { Calls++; return "fake-token"; }
+            public string Token = "fake-token";
+            public string GetAccessToken() { Calls++; return Token; }
         }
 
         private const string AzureConnectionString =
@@ -27,6 +28,35 @@ namespace eShopLegacyMVC.Test.Models
 
                 Assert.AreEqual("fake-token", connection.AccessToken);
                 Assert.AreEqual(1, provider.Calls);
+            }
+        }
+
+        [TestMethod]
+        public void Opening_ReopenedConnection_RefreshesInterceptorOwnedToken()
+        {
+            var provider = new FakeTokenProvider();
+            var interceptor = new SqlAccessTokenInterceptor(provider);
+            using (var connection = new SqlConnection(AzureConnectionString))
+            {
+                interceptor.Opening(connection, null);
+                provider.Token = "second-token";
+                interceptor.Opening(connection, null);
+
+                Assert.AreEqual("second-token", connection.AccessToken);
+                Assert.AreEqual(2, provider.Calls);
+            }
+        }
+
+        [TestMethod]
+        public void Opening_ForeignAccessToken_IsLeftAlone()
+        {
+            var provider = new FakeTokenProvider();
+            using (var connection = new SqlConnection(AzureConnectionString) { AccessToken = "caller-token" })
+            {
+                new SqlAccessTokenInterceptor(provider).Opening(connection, null);
+
+                Assert.AreEqual("caller-token", connection.AccessToken);
+                Assert.AreEqual(0, provider.Calls);
             }
         }
 

@@ -11,6 +11,9 @@ namespace eShopLegacyMVC.Models.Infrastructure
     // already carries its own credentials (Integrated Security, User ID or Authentication).
     public class SqlAccessTokenInterceptor : IDbConnectionInterceptor
     {
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SqlConnection, object> OwnedTokens =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<SqlConnection, object>();
+
         private readonly IAccessTokenProvider tokenProvider;
 
         public SqlAccessTokenInterceptor(IAccessTokenProvider tokenProvider)
@@ -23,6 +26,7 @@ namespace eShopLegacyMVC.Models.Infrastructure
             if (connection is SqlConnection sqlConnection && NeedsAccessToken(sqlConnection))
             {
                 sqlConnection.AccessToken = tokenProvider.GetAccessToken();
+                OwnedTokens.GetValue(sqlConnection, _ => new object());
             }
         }
 
@@ -52,7 +56,8 @@ namespace eShopLegacyMVC.Models.Infrastructure
 
         public static bool NeedsAccessToken(SqlConnection connection)
         {
-            if (!string.IsNullOrEmpty(connection.AccessToken))
+            // Tokens we set are refreshed on every open (the provider caches); tokens set by others are left alone.
+            if (!string.IsNullOrEmpty(connection.AccessToken) && !OwnedTokens.TryGetValue(connection, out _))
             {
                 return false;
             }

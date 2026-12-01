@@ -40,7 +40,7 @@ Web.config holds placeholder servers (`YOUR-SQL-SERVER`); slices 4/5 must set th
   then creates and seeds it. The identity cannot create databases. An Entra admin on the server creates the contained users.
 - Slice 3 session state on SQL must not reintroduce passwords; reuse the managed identity approach.
 - The `USE [...CatalogDb]` line was removed from the three `dbo.*.Sequence.sql` scripts (unsupported on Azure SQL).
-- Local development: Web.Debug.config swaps in LocalDB connection strings and `Sql:UseManagedIdentity=false`
+- Local development: Web.Debug.config swaps in local SQL Server (.\SQLEXPRESS, integrated security) connection strings and `Sql:UseManagedIdentity=false`
   (applies to the Debug configuration). To run locally from Web.config, set the same values. Never commit a password.
 - Identity users are copied in slice 5; catalog data is reseeded by the initializer.
 - Tests: `CatalogDBInitializerTest` (throwaway LocalDB, Inconclusive if unavailable) asserts create + seed;
