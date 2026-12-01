@@ -1,95 +1,48 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Configuration;
 using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices;
-using System.Security.Principal;
 using System.Web;
 
 namespace eShopLegacyMVC.Services
 {
     public class FileService
     {
-        private const int LOGON32_PROVIDER_DEFAULT = 0;
-        private const int LOGON32_LOGON_NEWCREDENTIALS = 9;
+        private readonly IBlobStore store;
 
-        private readonly FileServiceConfiguration configuration;
-
-        [DllImport("advapi32.dll", SetLastError = true)]
-        public static extern bool LogonUser(string lpszUsername, string lpszDomain, string lpszPassword, int dwLogonType, int dwLogonProvider, out IntPtr phToken);
-
-        public FileService(FileServiceConfiguration configuration)
+        public FileService(IBlobStore store)
         {
-            this.configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
+            this.store = store ?? throw new ArgumentNullException(nameof(store));
         }
 
         public static FileService Create() =>
-            new FileService(new FileServiceConfiguration
+            Create(new FileServiceConfiguration
             {
-                BasePath = ConfigurationManager.AppSettings["Files:BasePath"],
-                ServiceAccountUsername = ConfigurationManager.AppSettings["Files:ServiceAccountUsername"],
-                ServiceAccountDomain = ConfigurationManager.AppSettings["Files:ServiceAccountDomain"],
-                ServiceAccountPassword = ConfigurationManager.AppSettings["Files:ServiceAccountPassword"]
+                AccountEndpoint = ConfigurationManager.AppSettings["Files:AccountEndpoint"],
+                ContainerName = ConfigurationManager.AppSettings["Files:ContainerName"]
             });
 
-        public IEnumerable<string> ListFiles()
+        public static FileService Create(FileServiceConfiguration configuration)
         {
-            var authToken = string.IsNullOrEmpty(configuration.ServiceAccountUsername)
-                ? WindowsIdentity.GetCurrent().Token
-                : GetAuthToken(configuration.ServiceAccountUsername, configuration.ServiceAccountDomain, configuration.ServiceAccountPassword);
+            if (configuration == null) throw new ArgumentNullException(nameof(configuration));
+            if (string.IsNullOrEmpty(configuration.AccountEndpoint))
+                throw new ConfigurationErrorsException("The 'files:AccountEndpoint' app setting is required.");
 
-            using (var impersonationContext = WindowsIdentity.Impersonate(authToken))
-            {
-                return Directory.GetFiles(configuration.BasePath).Select(Path.GetFileName);
-            }
+            return new FileService(new AzureBlobStore(new Uri(configuration.AccountEndpoint), configuration.ContainerName));
         }
 
-        public byte[] DownloadFile(string filename)
-        {
-            var authToken = string.IsNullOrEmpty(configuration.ServiceAccountUsername)
-                ? WindowsIdentity.GetCurrent().Token
-                : GetAuthToken(configuration.ServiceAccountUsername, configuration.ServiceAccountDomain, configuration.ServiceAccountPassword);
+        public IEnumerable<string> ListFiles() => store.ListNames();
 
-            using (var impersonationContext = WindowsIdentity.Impersonate(authToken))
-            {
-                var path = Path.Combine(configuration.BasePath, filename);
-                return File.ReadAllBytes(path);
-            }
-        }
+        public byte[] DownloadFile(string filename) => store.Download(filename);
 
         public void UploadFile(HttpFileCollectionBase files)
         {
-            var authToken = string.IsNullOrEmpty(configuration.ServiceAccountUsername)
-                ? WindowsIdentity.GetCurrent().Token
-                : GetAuthToken(configuration.ServiceAccountUsername, configuration.ServiceAccountDomain, configuration.ServiceAccountPassword);
-
-            using (var impersonationContext = WindowsIdentity.Impersonate(authToken))
+            for (var i = 0; i < files.Count; i++)
             {
-
-                for (var i = 0; i < files.Count; i++)
-                {
-                    var file = files[i];
-                    var filename = Path.GetFileName(file.FileName);
-                    var path = Path.Combine(configuration.BasePath, filename);
-
-                    using (var fs = File.Create(path))
-                    {
-                        // TODO - Switch to CopyToAsync when upgrading to .NET 8
-                        file.InputStream.CopyTo(fs);
-                    }
-                }
+                var file = files[i];
+                var filename = Path.GetFileName(file.FileName);
+                store.Upload(filename, file.InputStream);
             }
-        }
-
-        private IntPtr GetAuthToken(string username, string domain, string password)
-        {
-            if (!LogonUser(username, domain, password, LOGON32_LOGON_NEWCREDENTIALS, LOGON32_PROVIDER_DEFAULT, out IntPtr authToken))
-            {
-                throw new InvalidOperationException($"Unable to get auth token for service account {username} in domain {domain}");
-            }
-
-            return authToken;
         }
     }
 }

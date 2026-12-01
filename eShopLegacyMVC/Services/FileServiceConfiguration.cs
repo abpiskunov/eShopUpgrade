@@ -1,10 +1,9 @@
-﻿namespace eShopLegacyMVC.Services
+namespace eShopLegacyMVC.Services
 {
     public class FileServiceConfiguration
     {
-        public string BasePath { get; set; }
-        public string ServiceAccountDomain { get; set; }
-        public string ServiceAccountUsername { get; set; }
-        public string ServiceAccountPassword { get; set; }
+        // Blob service endpoint, e.g. https://<account>.blob.core.windows.net
+        public string AccountEndpoint { get; set; }
+        public string ContainerName { get; set; }
     }
 }

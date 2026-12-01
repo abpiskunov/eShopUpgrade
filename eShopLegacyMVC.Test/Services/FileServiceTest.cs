@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Web;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
@@ -11,122 +13,100 @@ namespace eShopLegacyMVC.Test.Services
     [TestClass]
     public class FileServiceTest
     {
-        private FileServiceConfiguration _configuration;
+        private class InMemoryBlobStore : IBlobStore
+        {
+            public readonly Dictionary<string, byte[]> Blobs = new Dictionary<string, byte[]>();
+
+            public IEnumerable<string> ListNames() => Blobs.Keys.ToList();
+
+            public byte[] Download(string name)
+            {
+                if (!Blobs.TryGetValue(name, out var content))
+                {
+                    throw new FileNotFoundException("Not found", name);
+                }
+
+                return content;
+            }
+
+            public void Upload(string name, Stream content)
+            {
+                using (var ms = new MemoryStream())
+                {
+                    content.CopyTo(ms);
+                    Blobs[name] = ms.ToArray();
+                }
+            }
+        }
+
+        private InMemoryBlobStore _store;
         private FileService _service;
-        private string _testBasePath;
-        private readonly string[] _testFiles = { "test1.txt", "test2.txt", "test3.txt" };
 
         [TestInitialize]
         public void Setup()
         {
-            // Create a temporary directory for testing
-            _testBasePath = Path.Combine(Path.GetTempPath(), "eShopTest_" + Guid.NewGuid().ToString());
-            Directory.CreateDirectory(_testBasePath);
-
-            // Create test files
-            foreach (var file in _testFiles)
-            {
-                File.WriteAllText(Path.Combine(_testBasePath, file), "Test content");
-            }
-
-            // Configure the service with local user context (no impersonation)
-            _configuration = new FileServiceConfiguration
-            {
-                BasePath = _testBasePath,
-                // Leave credentials empty to use current user context
-                ServiceAccountUsername = string.Empty,
-                ServiceAccountDomain = string.Empty,
-                ServiceAccountPassword = string.Empty
-            };
-
-            _service = new FileService(_configuration);
+            _store = new InMemoryBlobStore();
+            _store.Blobs["test1.txt"] = Encoding.UTF8.GetBytes("Test content");
+            _store.Blobs["test2.txt"] = Encoding.UTF8.GetBytes("Test content");
+            _service = new FileService(_store);
         }
 
-        [TestCleanup]
-        public void Cleanup()
+        private static HttpFileCollectionBase CreateFiles(string fileName, byte[] content)
         {
-            // Clean up test files and directory
-            if (Directory.Exists(_testBasePath))
-            {
-                foreach (var file in Directory.GetFiles(_testBasePath))
-                {
-                    File.Delete(file);
-                }
-                Directory.Delete(_testBasePath);
-            }
+            var file = new Mock<HttpPostedFileBase>();
+            file.Setup(f => f.FileName).Returns(fileName);
+            file.Setup(f => f.InputStream).Returns(new MemoryStream(content));
+            var files = new Mock<HttpFileCollectionBase>();
+            files.Setup(f => f.Count).Returns(1);
+            files.Setup(f => f[It.IsAny<int>()]).Returns(file.Object);
+            return files.Object;
         }
 
         [TestMethod]
-        public void Constructor_NullConfiguration_ThrowsArgumentNullException()
+        public void Constructor_NullStore_ThrowsArgumentNullException()
         {
-            // Act & Assert
-            Assert.ThrowsException<ArgumentNullException>(() => new FileService(null));
+            Assert.ThrowsException<ArgumentNullException>(() => new FileService((IBlobStore)null));
         }
 
         [TestMethod]
-        public void ListFiles_ReturnsAllFilesInBasePath()
+        public void Create_MissingAccountEndpoint_Throws()
         {
-            // Act
-            var files = _service.ListFiles();
+            Assert.ThrowsException<System.Configuration.ConfigurationErrorsException>(
+                () => FileService.Create(new FileServiceConfiguration { ContainerName = "documents" }));
+        }
 
-            // Assert
-            Assert.IsNotNull(files);
-            Assert.AreEqual(_testFiles.Length, files.Count());
-            foreach (var expectedFile in _testFiles)
-            {
-                Assert.IsTrue(files.Contains(expectedFile), $"Expected file {expectedFile} was not found");
-            }
+        [TestMethod]
+        public void ListFiles_ReturnsAllBlobNames()
+        {
+            var files = _service.ListFiles().ToList();
+
+            CollectionAssert.AreEquivalent(new[] { "test1.txt", "test2.txt" }, files);
         }
 
         [TestMethod]
         public void DownloadFile_WithExistingFile_ReturnsFileContent()
         {
-            // Arrange
-            string testContent = "This is test content";
-            string testFile = "download_test.txt";
-            File.WriteAllText(Path.Combine(_testBasePath, testFile), testContent);
+            _store.Blobs["download_test.txt"] = Encoding.UTF8.GetBytes("This is test content");
 
-            // Act
-            byte[] result = _service.DownloadFile(testFile);
+            var result = _service.DownloadFile("download_test.txt");
 
-            // Assert
-            Assert.IsNotNull(result);
-            string actualContent = System.Text.Encoding.UTF8.GetString(result);
-            Assert.AreEqual(testContent, actualContent);
+            Assert.AreEqual("This is test content", Encoding.UTF8.GetString(result));
         }
 
         [TestMethod]
         public void DownloadFile_WithNonExistingFile_ThrowsFileNotFoundException()
         {
-            // Arrange
-            string nonExistingFile = "non_existing_file.txt";
+            Assert.ThrowsException<FileNotFoundException>(() => _service.DownloadFile("non_existing_file.txt"));
+        }
 
-            // Act & Assert
-            Assert.ThrowsException<FileNotFoundException>(() => _service.DownloadFile(nonExistingFile));
-        }        [TestMethod]
-        public void UploadFile_WithHttpFilesCollection_DoesNotThrow()
+        [TestMethod]
+        public void UploadFile_StoresContentUnderFileNameOnly()
         {
-            // Arrange
-            var mockHttpFileCollection = new Mock<HttpFileCollectionBase>();
-            var mockHttpPostedFile = new Mock<HttpPostedFileBase>();
-            
-            mockHttpPostedFile.Setup(f => f.FileName).Returns("test.txt");
-            mockHttpPostedFile.Setup(f => f.InputStream).Returns(new MemoryStream(new byte[] { 0x01, 0x02, 0x03 }));
-            mockHttpFileCollection.Setup(f => f.Count).Returns(1);
-            mockHttpFileCollection.Setup(f => f[0]).Returns(mockHttpPostedFile.Object);
-            mockHttpFileCollection.Setup(f => f[It.IsAny<int>()]).Returns(mockHttpPostedFile.Object);
-            
-            // Act & Assert - should not throw any exceptions
-            try
-            {
-                _service.UploadFile(mockHttpFileCollection.Object);
-                // If we get here, the test passed
-                Assert.IsTrue(true);
-            }
-            catch (Exception ex)
-            {
-                Assert.Fail($"Expected no exception, but got: {ex.Message}");
-            }
+            var content = new byte[] { 0x01, 0x02, 0x03 };
+
+            _service.UploadFile(CreateFiles(@"C:\temp\upload.bin", content));
+
+            CollectionAssert.AreEqual(content, _store.Blobs["upload.bin"]);
         }
     }
 }
