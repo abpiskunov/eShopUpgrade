@@ -26,6 +26,7 @@ namespace eShopLegacyMVC
 
         protected void Application_Start()
         {
+            LogConfiguration.Apply(ConfigurationManager.AppSettings[LogConfiguration.SettingName] ?? Environment.GetEnvironmentVariable(LogConfiguration.SettingName));
             container = RegisterContainer();
             GlobalConfiguration.Configure(WebApiConfig.Register);
             AreaRegistration.RegisterAllAreas();
