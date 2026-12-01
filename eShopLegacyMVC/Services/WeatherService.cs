@@ -14,7 +14,7 @@ namespace eShopLegacyMVC.Services
 
         public WeatherService(string apiKey)
         {
-            _apiKey = apiKey ?? Environment.GetEnvironmentVariable("WEATHER_API_KEY");
+            _apiKey = apiKey ?? SecretSettings.Get("weather:ApiKey", "WEATHER_API_KEY");
         }
 
         public int? GetUserCurrentTemperature(ApplicationUser user, bool celsius)
