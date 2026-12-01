@@ -30,8 +30,12 @@ namespace eShopLegacyMVC.Services
                 BasePath = ConfigurationManager.AppSettings["Files:BasePath"],
                 ServiceAccountUsername = ConfigurationManager.AppSettings["Files:ServiceAccountUsername"],
                 ServiceAccountDomain = ConfigurationManager.AppSettings["Files:ServiceAccountDomain"],
-                ServiceAccountPassword = ConfigurationManager.AppSettings["Files:ServiceAccountPassword"]
+                ServiceAccountPassword = FirstNonEmpty(
+                    ConfigurationManager.AppSettings["Files:ServiceAccountPassword"],
+                    Environment.GetEnvironmentVariable("FILES_SERVICE_ACCOUNT_PASSWORD"))
             });
+
+        private static string FirstNonEmpty(string a, string b) => string.IsNullOrEmpty(a) ? b : a;
 
         public IEnumerable<string> ListFiles()
         {
