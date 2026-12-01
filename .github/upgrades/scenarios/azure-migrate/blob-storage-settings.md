@@ -16,5 +16,4 @@ Local development: sign in with `az login` / Visual Studio so `DefaultAzureCrede
 
 Slice 5 copies existing share documents; blob names equal the previous file names.
 
-Package note: Azure.Storage.Blobs 12.19.1 / Azure.Identity 1.10.4 required updating System.Runtime.CompilerServices.Unsafe (6.0.0),
-System.Diagnostics.DiagnosticSource (6.0.1), Microsoft.Bcl.AsyncInterfaces (1.1.1) and System.Threading.Tasks.Extensions (4.5.4), with binding redirects in Web.config and the test app.config.
+Package note: Azure.Storage.Blobs 12.19.1 / Azure.Identity 1.12.1 (Azure.Core 1.44.1, Microsoft.Identity.Client 4.66.2, patched for CVE-2024-29992 and CVE-2024-35255) pull newer System.* and Microsoft.Extensions.* packages (System.Text.Json 11.0.0, System.Memory 4.6.3, etc.), with binding redirects in Web.config and the test app.config. System.ValueTuple comes from the framework, so it has no redirect.
