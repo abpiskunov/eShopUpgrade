@@ -104,9 +104,15 @@
     <Compile Include="Services\FileServiceTest.cs" />
     <Compile Include="Models\CatalogItemTest.cs" />
     <Compile Include="Models\CatalogDBContextTest.cs" />
+    <Compile Include="Models\CatalogDBInitializerTest.cs" />
+    <Compile Include="Models\SqlAccessTokenInterceptorTest.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="app.config" />
+    <Content Include="..\eShopLegacyMVC\Models\Infrastructure\*.sql">
+      <Link>Models\Infrastructure\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
