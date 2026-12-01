@@ -10,6 +10,10 @@ namespace eShopLegacyMVC.Models
         {
         }
 
+        protected CatalogDBContext(string nameOrConnectionString) : base(nameOrConnectionString)
+        {
+        }
+
         public DbSet<CatalogItem> CatalogItems { get; set; }
 
         public DbSet<CatalogBrand> CatalogBrands { get; set; }

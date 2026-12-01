@@ -256,6 +256,8 @@
     <Compile Include="Models\CatalogItemHiLoGenerator.cs" />
     <Compile Include="Models\IdentityModels.cs" />
     <Compile Include="Models\Infrastructure\CatalogDBInitializer.cs" />
+    <Compile Include="Models\Infrastructure\ManagedIdentityTokenProvider.cs" />
+    <Compile Include="Models\Infrastructure\SqlAccessTokenInterceptor.cs" />
     <Compile Include="Controllers\CatalogController.cs" />
     <Compile Include="Global.asax.cs">
       <DependentUpon>Global.asax</DependentUpon>
