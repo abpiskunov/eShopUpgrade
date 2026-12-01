@@ -15,7 +15,7 @@ param shareServicePassword string
 @secure()
 @description('Optional; secret is skipped when empty.')
 param weatherApiKey string = ''
-param appInsightsConnectionString string
+param appInsightsInstrumentationKey string
 
 var vaultName = take('${namePrefix}-kv-${uniqueString(resourceGroup().id)}', 24)
 
@@ -58,8 +58,8 @@ resource shareSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
 
 resource aiSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
   parent: vault
-  name: 'appinsights-connection-string'
-  properties: { value: appInsightsConnectionString }
+  name: 'appinsights-instrumentation-key'
+  properties: { value: appInsightsInstrumentationKey }
 }
 
 resource weatherSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = if (!empty(weatherApiKey)) {

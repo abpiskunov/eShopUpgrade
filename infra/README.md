@@ -20,9 +20,9 @@ Repeatable IaC for the agreed target: **Windows Azure VM (IIS) lift-and-shift**.
 - **Network**: NSG allows 80/443 from the internet, SMB (445) only from the VNet, and RDP only if `rdpSourceAddressPrefix` is set (default: none; use Bastion/JIT). The subnet has `Microsoft.Sql`/`Microsoft.KeyVault` service endpoints.
 - **VM**: Windows Server 2022, system-assigned identity, public IP with DNS label. The CustomScriptExtension runs `configure-vm.ps1` (embedded as base64, so no storage account is needed; the account password goes in `protectedSettings`). It installs `Web-Server`, `Web-Asp-Net45` and **`MSMQ-Server`**, and creates the private queue `newitems`.
 - **SQL – decision: Azure SQL Database (SQL authentication)**. The app only needs a connection string change in `Web.config` (`CatalogDBContext`, `IdentityDBContext`), which stays configuration, not code, and EF6 works unchanged. Azure SQL cannot satisfy `Integrated Security=True`; SQL auth is therefore used, and no app behavior changes. Access is limited by a VNet rule for the VM subnet. SQL on the VM was rejected for higher patching/backup burden with no benefit. Entra-only auth would need app code changes, so it is out of scope. The databases are created empty; EF6 code-first initializers create the schema as under LocalDB.
-- **FileService share/identity**: the app impersonates a Windows account through `LogonUser` (`files:ServiceAccountId/Domain/Password`) against a UNC path (`files:BasePath`). Azure Files cannot be accessed with a local-account logon, so the VM hosts the share (`\\<vm>\eShopFiles`, data in `C:\eShopFiles` on the persistent OS disk) with a dedicated **local** service account (`eshopfiles`; the domain value is the VM name). No domain controller is required. Move to Azure Files + AD DS/Entra DS later if you need shared storage across several VMs.
-- **Key Vault**: stores `sql-admin-password`, `vm-admin-password`, `files-service-account-password`, `appinsights-connection-string` and optional `weather-api-key`. The VM identity gets *Key Vault Secrets User*; an optional operator gets *Secrets Officer*. Audit logs go to Log Analytics.
-- **Monitoring**: Application Insights (the app already ships the AI SDK; the deployment task supplies the connection string), VM event logs/perf counters via DCR, SQL audit and Key Vault audit to Log Analytics.
+- **FileService share/identity**: the app impersonates a Windows account through `LogonUser` (`Files:ServiceAccountUsername/Domain/Password`, the keys `FileService.cs` actually reads; note the checked-in Web.config uses the non-read name `files:ServiceAccountId`, so the deployment task must add the `Files:ServiceAccountUsername` keys, otherwise the app impersonates its own IIS identity, which has no access to the share) against a UNC path (`files:BasePath`). Azure Files cannot be accessed with a local-account logon, so the VM hosts the share (`\\<vm>\eShopFiles`, data in `C:\eShopFiles` on the persistent OS disk) with a dedicated **local** service account (`eshopfiles`; the domain value is the VM name). No domain controller is required. Move to Azure Files + AD DS/Entra DS later if you need shared storage across several VMs.
+- **Key Vault**: stores `sql-admin-password`, `vm-admin-password`, `files-service-account-password`, `appinsights-instrumentation-key` and optional `weather-api-key`. The VM identity gets *Key Vault Secrets User*; an optional operator gets *Secrets Officer*. Audit logs go to Log Analytics.
+- **Monitoring**: Application Insights (the app already ships the AI SDK; the SDK 2.9.1 `TelemetryConfiguration` only supports the instrumentation key, so the deployment task sets it in `ApplicationInsights.config`/`APPINSIGHTS_INSTRUMENTATIONKEY`, not a connection string), VM event logs/perf counters via DCR, SQL audit and Key Vault audit to Log Analytics.
 
 ## Deploy
 
@@ -38,10 +38,10 @@ Validate offline (no subscription needed):
 
 ```powershell
 az bicep build --file infra/main.bicep
-az bicep build-params --file infra/parameters/dev.bicepparam
+# Parameter files read secrets from environment variables; use dummy values and write output outside the checkout\n$env:ESHOP_VM_ADMIN_PASSWORD = $env:ESHOP_SQL_ADMIN_PASSWORD = $env:ESHOP_FILES_PASSWORD = 'dummy-Not-A-Secret1'\naz bicep build-params --file infra/parameters/dev.bicepparam --outfile $env:TEMP/dev.json
 ```
 
-Outputs (`sqlServerFqdn`, `filesBasePath`, `filesServiceAccountId`, `newItemQueuePath`, `keyVaultName`, …) feed the later Web.config transform / deployment automation. No secrets are committed.
+Outputs (`sqlServerFqdn`, `filesBasePath`, `filesServiceAccountUsername`, `newItemQueuePath`, `keyVaultName`, …) feed the later Web.config transform / deployment automation. No secrets are committed.
 
 ## Limitations
 

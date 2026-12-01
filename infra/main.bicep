@@ -76,7 +76,7 @@ module keyVault 'modules/keyvault.bicep' = {
     vmAdminPassword: vmAdminPassword
     shareServicePassword: shareServiceAccountPassword
     weatherApiKey: weatherApiKey
-    appInsightsConnectionString: monitoring.outputs.appInsightsConnectionString
+    appInsightsInstrumentationKey: monitoring.outputs.appInsightsInstrumentationKey
   }
 }
 
@@ -117,7 +117,7 @@ output vmName string = vm.outputs.vmName
 output sqlServerFqdn string = sql.outputs.serverFqdn
 output sqlDatabaseNames array = sql.outputs.databaseNames
 output filesBasePath string = vm.outputs.shareUncPath
-output filesServiceAccountId string = vm.outputs.shareServiceAccountName
+output filesServiceAccountUsername string = vm.outputs.shareServiceAccountName
 output newItemQueuePath string = vm.outputs.queuePath
 output keyVaultName string = keyVault.outputs.vaultName
 output keyVaultUri string = keyVault.outputs.vaultUri

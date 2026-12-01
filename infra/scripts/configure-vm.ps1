@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)][string]$ShareUser,
-    [Parameter(Mandatory)][string]$SharePassword,
+    [Parameter(Mandatory)][string]$SharePasswordB64,
     [string]$ShareName = 'eShopFiles',
     [string]$SharePath = 'C:\eShopFiles',
     [string]$QueueName = 'newitems'

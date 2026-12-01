@@ -18,7 +18,7 @@ param queueName string = 'newitems'
 var vmName = take('${namePrefix}-vm', 15)
 var scriptB64 = loadFileAsBase64('../scripts/configure-vm.ps1')
 // The script travels base64-encoded so the extension command needs no storage account; secrets stay in protectedSettings.
-var command = 'powershell -ExecutionPolicy Bypass -Command "$s=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(\'${scriptB64}\')); & ([scriptblock]::Create($s)) -ShareUser \'${shareServiceAccountName}\' -SharePassword \'${replace(shareServiceAccountPassword, '\'', '\'\'')}\' -ShareName \'${shareName}\' -QueueName \'${queueName}\'"'
+var command = 'powershell -ExecutionPolicy Bypass -Command "$s=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(\'${scriptB64}\')); & ([scriptblock]::Create($s)) -ShareUser \'${shareServiceAccountName}\' -SharePasswordB64 \'${base64(shareServiceAccountPassword)}\' -ShareName \'${shareName}\' -QueueName \'${queueName}\'"'
 
 resource pip 'Microsoft.Network/publicIPAddresses@2023-11-01' = {
   name: '${vmName}-pip'
