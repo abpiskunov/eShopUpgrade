@@ -12,14 +12,16 @@ Assessment record: `assessment_01M8RWGZ5TMFWSM1MH42NVFZMH` (scan task `tsk_01M8R
 | eShopLegacyMVC | net472 | classic WAP (ASP.NET MVC 5, Web API 5.2.7) | 2,853 | 10 (7/2/1) | 65 |
 | eShopLegacyMVC.Test | net472 | MSTest 2.2.10 + Moq, packages.config | 765 | 7 (4/3/0) | 11 |
 
-Project references: Utilities -> Common; MVC -> Common, Utilities; Test -> MVC.
+Project references: Utilities -> Common; MVC -> Common, Utilities; Test -> Common and MVC (eShopLegacyMVC.Test.csproj:113, :117).
+
+Coverage note: all 4 units are complete in `assessment_by_unit`. The analyzer additionally warns of incomplete inventory/findings for every project; that means absence of a finding is not proof of resolution, not that a unit is unscanned.
 
 Rules hit (all 4 projects: Project.0001 convert to SDK-style, Project.0002 retarget):
 
 - NuGet.0001 incompatible packages (20, MVC), NuGet.0003 functionality now in framework (18), NuGet.0002 upgrades recommended (11), NuGet.0004 vulnerabilities (5, MVC).
 - Feature.0001 System.Web.Optimization bundling (6), Feature.1000 Global.asax.cs initialization (1).
 - Api.0001 binary-incompatible (1), Api.0002 source-incompatible (8).
-- Binding.0003/0004/0006/0007 binding redirects (obsolete once SDK-style).
+- Binding.0003/0004/0006/0007 binding redirects (not obsolete merely by SDK-style conversion while still on .NET Framework; they go away only on net10.0, or via auto-generated redirects).
 
 ## Facts for planning
 
@@ -39,11 +41,11 @@ Rules hit (all 4 projects: Project.0001 convert to SDK-style, Project.0002 retar
 4. System.Messaging (MSMQ) unavailable; needs a replacement or removal.
 5. Application Insights 2.9 / Microsoft.AspNet.TelemetryCorrelation need the ASP.NET Core SDK; log4net needs a current version (works on net10.0).
 6. EntityFramework 6.0.0 (Common) / 6.2 (MVC) are not supported on .NET 10; EF 6.5+ supports modern .NET, EF Core is the alternative.
-7. All 4 projects are legacy format with packages.config; convert to SDK-style first.
+7. All 4 projects are legacy-format csproj. Common, MVC and Test use packages.config; Utilities has none (direct references only). Convert to SDK-style first.
 
 ## Baseline (pre-change)
 
-Not produced. Restore succeeded (`nuget restore eShopLegacyMVC.sln`, 62 packages), but `MSBuild eShopLegacyMVC.sln` from VS 2022 BuildTools failed:
+Not produced. Restore succeeded (`nuget restore eShopLegacyMVC.sln`, 62 packages), but `MSBuild eShopLegacyMVC.sln` from VS 2022 BuildTools failed (a retry with the VS 18 MSBuild, which does have Microsoft.WebApplication.targets, still gave MSB3644, so the targeting pack is the real blocker):
 
 - MSB3644: reference assemblies for .NETFramework v4.6.1 not found (Common, Utilities).
 - MSB4226: `Microsoft.WebApplication.targets` not found (eShopLegacyMVC; web application build tools missing).
@@ -65,8 +67,10 @@ Tests were not run. Pass/fail/skip counts are unknown. To produce them, install 
 
 ## Proposed waves (outcomes only)
 
-1. Wave 1: baseline environment + SDK-style conversion of all 4 projects on current TFMs (packages.config -> PackageReference).
-2. Wave 2: Common + Utilities to net10.0 (EF choice, remove System.Web from WebHelper).
-3. Wave 3: eShopLegacyMVC ASP.NET Core port (startup, config, DI, Identity, bundling, MSMQ, file service, telemetry/logging).
-4. Wave 4: eShopLegacyMVC.Test retarget to net10.0, port tests.
+Reference constraint: net461/net472 consumers cannot reference a net10.0-only library, so libraries cannot move before their consumers unless a transitional target is used. Intermediate outcomes must keep references buildable.
+
+1. Wave 1: baseline environment (4.6.1 targeting pack) + SDK-style conversion of all 4 projects on current TFMs (packages.config -> PackageReference).
+2. Wave 2: Common + Utilities multi-target `net472;net10.0` (or netstandard2.0 transitional), EF choice, remove System.Web from WebHelper. MVC and Test stay on net472 and keep building.
+3. Wave 3: eShopLegacyMVC ASP.NET Core port to net10.0 (startup, config, DI, Identity, bundling, MSMQ, file service, telemetry/logging), coordinated with Wave 4 since Test references MVC and Common; Test moves in the same wave (or is temporarily excluded from the build).
+4. Wave 4: eShopLegacyMVC.Test retarget to net10.0 and port tests; then drop the transitional net472 target from Common/Utilities.
 5. Final validation Stage: restore/build/test sln on net10.0, smoke run, compare with baseline.
