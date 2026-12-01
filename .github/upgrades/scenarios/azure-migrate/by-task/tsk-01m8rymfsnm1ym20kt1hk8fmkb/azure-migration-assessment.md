@@ -44,6 +44,33 @@ Two proposals for `eShopLegacyMVC` were refused with `invalid_evidence`:
 
 The reader's message: "A landing proposal needs a declaratively deployable Web SDK or unconditional executable project." The project is a legacy, non-SDK .NET Framework 4.7.2 web application (`ProjectTypeGuids` at line 14, `TargetFrameworkVersion` at line 19, and the `Microsoft.WebApplication.targets` import at line 433). The payload schema cannot cite those lines, because they are not `Include` declarations.
 
-The refusal is caused by the project format, not by the chosen service. The source evidence points to App Service (Windows) on the .NET Framework 4.8 stack as the best fit. Recording that proposal requires either an SDK-style project conversion (an application edit, out of scope here) or a reader that accepts legacy web projects.
+The refusal is caused by the project format, not by the chosen service. No landing proposal is recorded in the graph; the live landing lens is empty.
+
+### Candidate comparison (provisional, not a published proposal)
+
+The comparison below is a report-only analysis. It is **not** an assessment graph proposal and must not be read as one. Recording a proposal in the graph still requires either an SDK-style project conversion (an application edit, out of scope here) or a reader that accepts legacy web projects.
+
+Verified source constraints for `eShopLegacyMVC` (base `40c861d`):
+
+| Constraint | Evidence |
+|---|---|
+| Legacy .NET Framework 4.7.2 System.Web MVC app | `eShopLegacyMVC.csproj:14,19,433`; `Global.asax.cs:21,27-33` |
+| SQL Server LocalDB with Windows integrated security | `Web.config:12-13` |
+| UNC file share with Windows impersonation (`LogonUser`, `WindowsIdentity.Impersonate`) | `Web.config:22`; `Services/FileService.cs:20,38-42,87` |
+| MSMQ send via `System.Messaging.MessageQueue` | `Web.config:27`; `Controllers/CatalogController.cs:69-90` (send at line 90) |
+| In-process session state | `Web.config:40` |
+
+| Constraint | App Service (Windows) | Windows VM (IIS) |
+|---|---|---|
+| .NET Framework System.Web runtime | Supported (.NET Framework 4.8 stack; 4.7.2 targets run on it) | Supported |
+| LocalDB | Not available; must move to Azure SQL Database (code-free config change, but integrated security must change, e.g. SQL auth or managed identity) | Could run LocalDB/SQL Express locally, but not suitable for production; Azure SQL still recommended |
+| UNC share + impersonation | Not supported (no SMB mount/`LogonUser` to domain shares in the sandbox); requires code change to Azure Blob Storage or Azure Files via SDK | Works with Azure Files SMB or a domain-joined share; impersonation code can stay |
+| MSMQ | Not supported; requires code change to Azure Service Bus / Storage Queues | MSMQ feature can be installed; remote private queue still needs reachability |
+| InProc session | Works on a single instance; scale-out needs ARR affinity or an out-of-process provider (e.g. Azure Cache for Redis) | Same constraint across multiple VMs |
+
+Provisional recommendation:
+
+- **Lift-and-shift with no code change:** Windows VM (IIS) is the only candidate that satisfies the UNC/impersonation and MSMQ constraints as-is, at the cost of OS management and weaker PaaS scaling.
+- **PaaS target:** App Service (Windows) is viable only after replacing MSMQ, the UNC/impersonation file access and LocalDB. Those are application changes that this assessment-only task does not authorize; the choice between the two is a decision for migration planning (`hosting-target`), not a conclusion of this assessment.
 
 No application code was changed.
