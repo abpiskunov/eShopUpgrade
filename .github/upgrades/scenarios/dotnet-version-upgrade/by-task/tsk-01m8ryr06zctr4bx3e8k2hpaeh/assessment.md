@@ -34,9 +34,9 @@ The solution cannot be built on this machine, so the baseline state is "not buil
 
 | Project | TFM / format | Main findings |
 |---|---|---|
-| eShopLegacy.Common | net461, non-SDK, packages.config | Needs SDK-style conversion and retarget. EntityFramework 6.0.0 has no net10.0 build (candidate: EF 6.5.x, which supports net6+, or EF Core). 190 LOC: models (`CatalogItem`, `CatalogBrand`, `CatalogType`, `SessionDemoModel`), `PaginatedItemsViewModel`, `Serializing`. |
+| eShopLegacy.Common | net461, non-SDK, packages.config | Needs SDK-style conversion and retarget. EntityFramework 6.0.0 has no net10.0 build (candidate: EF 6.5.x, which supports net6+, or EF Core). `Utilities/Serializing.cs` uses `BinaryFormatter`, which throws on .NET 10 (see Blockers). 190 LOC: models (`CatalogItem`, `CatalogBrand`, `CatalogType`, `SessionDemoModel`), `PaginatedItemsViewModel`, `Serializing`. |
 | eShopLegacy.Utilities | net461, non-SDK | Needs SDK-style conversion and retarget. `WebHelper` uses `System.Web.HttpContext.Current.Request.UserAgent` (45 LOC). Replace with `IHttpContextAccessor`/`HttpRequest` and a FrameworkReference to `Microsoft.AspNetCore.App`, or move it into the web project. |
-| eShopLegacyMVC | net472, WAP, ASP.NET MVC 5, packages.config (about 60 packages) | Carries nearly all the work. 2,853 LOC. Mandatory findings: NuGet.0001 (20 incompatible packages), NuGet.0003 (18 packages now in the framework), Feature.0001 (System.Web.Optimization bundling), Feature.1000 (Global.asax). Also Api.0001/0002, binding-redirect rules, and a security finding on 5 packages (NuGet.0004). |
+| eShopLegacyMVC | net472, WAP, ASP.NET MVC 5, packages.config (about 60 packages) | Carries nearly all the work. 2,853 LOC. Mandatory findings: NuGet.0001 (20 incompatible packages), NuGet.0003 (18 packages now in the framework), Feature.0001 (System.Web.Optimization bundling), Feature.1000 (Global.asax). Also binding-redirect rules and a security finding on 5 packages (NuGet.0004). The published Api.0001/Api.0002 findings belong to Common and Utilities (`BinaryFormatter` and `System.Web.HttpContext`), not MVC. |
 | eShopLegacyMVC.Test | net472, MSTest 2.2.10, Moq 4.20.72 | Needs SDK-style conversion and retarget. References System.Web.Mvc 5.2.7, EF 6.2.0 and System.Messaging. Controller tests (`CatalogControllerTest`, `PicControllerTest`) depend on MVC 5 types and must be rewritten for ASP.NET Core. MSTest and Moq move to current versions (MSTest 3.x/4.x, Moq 4.20.x). |
 
 ## Blockers: packages with no net10.0 build and candidate successors
@@ -48,11 +48,13 @@ The solution cannot be built on this machine, so the baseline state is "not buil
 - `Microsoft.ApplicationInsights.Web`/`WindowsServer`/`PerfCounterCollector`/`Agent.Intercept`, `Microsoft.AspNet.TelemetryCorrelation`. Replace with `Microsoft.ApplicationInsights.AspNetCore` (or OpenTelemetry/Azure Monitor distro). `ApplicationInsights.config` is dropped and `httpModules` go with it.
 - `System.Messaging` (MVC `CatalogController` uses `MessageQueue`; the test project references it). Has no .NET Core build. See the `migrating-to-msmq-messaging` skill (`MSMQ.Messaging` package) or replace with another queue. The queue path comes from the `NewItemQueuePath` appSetting.
 - `log4net` 2.0.8 -> 3.x (supports net10.0, small API changes). `Newtonsoft.Json` 12.0.1 -> 13.x (a security finding applies). `Microsoft.Net.Compilers`, `Microsoft.CodeDom.Providers.DotNetCompilerPlatform`, `Modernizr`, `Respond`, `jQuery`, `bootstrap` and `popper.js` as NuGet content packages. Drop the compiler packages. Move client assets to `wwwroot` (static files or LibMan).
+- Runtime blocker (not a package): `BinaryFormatter`. `eShopLegacy.Common/Utilities/Serializing.cs` (namespace `eShopLegacy.Utilities`) uses `BinaryFormatter.Serialize` and `UnsafeDeserialize`. `eShopLegacyMVC/Controllers/WebApi/FilesController.cs` calls `SerializeBinary(brands)` for the brands download. On .NET 9+ (so .NET 10) the in-box `BinaryFormatter` throws `NotSupportedException`, so it compiles but fails at runtime. The wire format is a .NET-specific binary blob, so replacing it changes the response format. Consumers of that endpoint must be identified and the new format (for example JSON or `System.Text.Json`) agreed. The waves must cover this in the libraries wave (Common) and the web host wave (`FilesController`), and tests must exercise the endpoint. Not flagged by the analyzer as a mandatory item, so it is easy to miss.
+- `Microsoft.AspNet.WebApi.Client` 5.2.7 is the exception to the System.Web-only list above: it ships a netstandard2.0 build and can stay or be replaced by `System.Net.Http.Json`. The other WebApi packages (`Core`, `WebHost`) are System.Web based.
 - `System.*` shim packages (Buffers, Memory, Numerics.Vectors, Unsafe, Threading.Tasks.Extensions, IO.Compression, DiagnosticSource and others). Already in the framework (NuGet.0003). Remove them.
 
 ## SDK-style conversion needs
 
-- All 4 projects are non-SDK, with packages.config. Convert with `convert_dotnet_project_to_sdk_style`, then change to PackageReference, and remove `AssemblyInfo.cs` duplicates plus the binding redirects (Binding.0003/0004/0006/0007).
+- All 4 projects are non-SDK. Three use packages.config (Common, MVC, Test); Utilities has none. Convert with `convert_dotnet_project_to_sdk_style`, then change to PackageReference, and remove `AssemblyInfo.cs` duplicates plus the binding redirects (Binding.0003/0004/0006/0007).
 - The MVC project is a WAP with `Web.config`, `Web.Debug.config`, `Web.Release.config`, `Views/Web.config`, `ApplicationInsights.config` and `Global.asax`. Its SDK becomes `Microsoft.NET.Sdk.Web`.
 - No `global.json`, CI pipeline or Dockerfile exists, so none needs updating. The upgrade may add a `global.json` pinning SDK 10.0.x. The machine has SDK 10.0.404 installed.
 
@@ -82,7 +84,7 @@ The solution cannot be built on this machine, so the baseline state is "not buil
 ## Proposed wave outline (outcomes only; the planning Stage owns the final plan)
 
 1. Baseline and tooling: record the baseline if the Web workload and net461 pack can be installed; add `global.json` for SDK 10.0.x. Optional if the user accepts an unverified baseline.
-2. Libraries: `eShopLegacy.Common` and `eShopLegacy.Utilities` are SDK-style, on net10.0 and build. Resolve EF decision and `System.Web` in Utilities.
+2. Libraries: `eShopLegacy.Common` and `eShopLegacy.Utilities` are SDK-style, on net10.0 and build. Resolve EF decision, `System.Web` in Utilities and replace `BinaryFormatter` in `Serializing`.
 3. Web host port: `eShopLegacyMVC` is an SDK-style ASP.NET Core app on net10.0. Split into independently failing slices if large: (a) project, `Program.cs`, configuration and DI; (b) controllers, views and bundling; (c) Identity/auth; (d) data (EF) and initializer; (e) telemetry and System.Messaging.
 4. Tests: `eShopLegacyMVC.Test` is SDK-style on net10.0, and its tests are ported and passing.
 5. Final validation: clean restore/build with SDK 10, `dotnet test`, start the app and serve the catalog home page with HTTP 200, and search for leftover old TFMs, packages.config or SDK pins.
@@ -96,6 +98,7 @@ The solution cannot be built on this machine, so the baseline state is "not buil
 - D5 `telemetry-strategy`: `Microsoft.ApplicationInsights.AspNetCore` vs OpenTelemetry/Azure Monitor. Recommended: ApplicationInsights.AspNetCore.
 - D6 `utilities-system-web`: keep `eShopLegacy.Utilities` as a library using `IHttpContextAccessor`, or fold `WebHelper` (45 LOC) into the web project. Recommended: fold it in and retire the project if nothing else needs it; otherwise convert to a net10.0 library.
 - D7 `baseline-environment`: install the Web workload and net461 pack to record a real baseline, or accept it as not verifiable here. Recommended: try to install in user scope; if not possible, record "not verified".
+- D9 `binary-serialization`: replace `BinaryFormatter` in `Serializing` and the `FilesController` brands download with JSON (`System.Text.Json`) vs another format. Evidence: `Serializing.cs`, `FilesController.cs`. Recommended: JSON, after confirming the consumers of the brands endpoint.
 - D8 `dependency-versions`: confirm the target versions for `log4net` 3.x, `Newtonsoft.Json` 13.x and MSTest (3.x or later).
 
 Soft checkpoint signals fire (the ASP.NET host is in scope, there are multiple waves and unresolved decisions), so the planning interview must include `plan-checkpoint`.
