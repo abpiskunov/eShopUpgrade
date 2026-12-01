@@ -102,6 +102,7 @@
     <Compile Include="Controllers\PicControllerTest.cs" />
     <Compile Include="DbSetExtensions.cs" />
     <Compile Include="Services\FileServiceTest.cs" />
+    <Compile Include="LogConfigurationTest.cs" />
     <Compile Include="Models\CatalogItemTest.cs" />
     <Compile Include="Models\CatalogDBContextTest.cs" />
   </ItemGroup>
