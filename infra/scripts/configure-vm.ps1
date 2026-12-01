@@ -11,8 +11,14 @@ $ErrorActionPreference = 'Stop'
 Install-WindowsFeature Web-Server, Web-Asp-Net45, Web-Net-Ext45, Web-Mgmt-Console, NET-Framework-45-ASPNET, MSMQ-Server -IncludeManagementTools | Out-Null
 
 # Local service account used by FileService (Windows logon impersonation)
-$secure = ConvertTo-SecureString $SharePassword -AsPlainText -Force
-if (-not (Get-LocalUser -Name $ShareUser -ErrorAction SilentlyContinue)) {
+$sharePassword = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($SharePasswordB64))
+$secure = ConvertTo-SecureString $sharePassword -AsPlainText -Force
+Remove-Variable sharePassword
+if (Get-LocalUser -Name $ShareUser -ErrorAction SilentlyContinue) {
+    # Re-runs (e.g. password rotation changes protectedSettings) reconcile the existing account
+    Set-LocalUser -Name $ShareUser -Password $secure -PasswordNeverExpires $true -UserMayChangePassword $false
+    Enable-LocalUser -Name $ShareUser
+} else {
     New-LocalUser -Name $ShareUser -Password $secure -PasswordNeverExpires -UserMayNotChangePassword | Out-Null
 }
 
