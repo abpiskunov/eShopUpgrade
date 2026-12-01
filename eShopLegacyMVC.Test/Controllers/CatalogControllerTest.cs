@@ -117,9 +117,9 @@ namespace eShopLegacyMVC.Test.Controllers
             Assert.AreEqual("New catalog item", subject);
             Assert.AreEqual("application/xml", contentType);
             CatalogItem sent;
-            using (var reader = new StringReader(body))
+            using (var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(body)))
             {
-                sent = (CatalogItem)new XmlSerializer(typeof(CatalogItem)).Deserialize(reader);
+                sent = (CatalogItem)new XmlSerializer(typeof(CatalogItem)).Deserialize(stream);
             }
             Assert.AreEqual("Widget", sent.Name);
             Assert.AreEqual(12.5m, sent.Price);
@@ -143,6 +143,20 @@ namespace eShopLegacyMVC.Test.Controllers
             // Assert
             _mockSender.Verify(s => s.Send(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never());
             _mockCatalogService.Verify(s => s.CreateCatalogItem(It.IsAny<CatalogItem>()), Times.Never());
+        }
+
+        [TestMethod]
+        public void ServiceBusSender_QueueName_DefaultsToNewItems_AndHonorsConfiguration()
+        {
+            Assert.AreEqual("newitems", new ServiceBusQueueMessageSender("", null).QueueName);
+            Assert.AreEqual("newitems", new ServiceBusQueueMessageSender("", "  ").QueueName);
+            Assert.AreEqual("custom", new ServiceBusQueueMessageSender("", "custom").QueueName);
+        }
+
+        [TestMethod]
+        public void ServiceBusSender_WithEmptyNamespace_SkipsSendWithoutThrowing()
+        {
+            new ServiceBusQueueMessageSender("", "newitems").Send("New catalog item", "application/xml", "<a/>");
         }
         [TestMethod]
         public void Edit_Get_WithNullId_ReturnsBadRequest()

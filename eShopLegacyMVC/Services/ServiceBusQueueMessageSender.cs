@@ -26,9 +26,16 @@ namespace eShopLegacyMVC.Services
         public ServiceBusQueueMessageSender(string fullyQualifiedNamespace, string queueName)
         {
             this.fullyQualifiedNamespace = fullyQualifiedNamespace;
-            this.queueName = string.IsNullOrWhiteSpace(queueName) ? "newitems" : queueName;
+            this.queueName = ResolveQueueName(queueName);
             client = new Lazy<ServiceBusClient>(() => new ServiceBusClient(this.fullyQualifiedNamespace, new DefaultAzureCredential()));
             sender = new Lazy<ServiceBusSender>(() => client.Value.CreateSender(this.queueName));
+        }
+
+        public string QueueName => queueName;
+
+        public static string ResolveQueueName(string configured)
+        {
+            return string.IsNullOrWhiteSpace(configured) ? "newitems" : configured.Trim();
         }
 
         public void Send(string subject, string contentType, string body)

@@ -78,11 +78,17 @@ namespace eShopLegacyMVC.Controllers
             return View(catalogItem);
         }
 
+        private sealed class Utf8StringWriter : StringWriter
+        {
+            public override System.Text.Encoding Encoding => new System.Text.UTF8Encoding(false);
+        }
+
         private void QueueItemCreatedMessage(CatalogItem catalogItem)
         {
             // Same XML shape that XmlMessageFormatter produced for the MSMQ message.
             string body;
-            using (var writer = new StringWriter())
+            // The declaration must say utf-8 because ServiceBusMessage encodes the string as UTF-8.
+            using (var writer = new Utf8StringWriter())
             {
                 new XmlSerializer(typeof(CatalogItem)).Serialize(writer, catalogItem);
                 body = writer.ToString();
