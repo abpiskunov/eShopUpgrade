@@ -1,0 +1,101 @@
+# eShopUpgrade .NET 10 assessment (scan and synthesis)
+
+Destination: .NET 10 (LTS), `net10.0` (user-confirmed, ask_user key `target-framework`).
+Scanned commit: `40c861dd197a519ee777c4fb3de5a995e440128e`. Task: `tsk_01M8RYR06ZCTR4BX3E8K2HPAEH`.
+
+## Scope and coverage
+
+All 4 projects in `eShopLegacyMVC.sln` are covered. None is reused or excluded.
+
+- Subject assessment: `assessment_01M8RZ9Z1R1TSJWNSPSBHMSR0K` (completed; repository `done`).
+- Imports: `gai_01M8RZBHBQ55NGNWK81QRRFPQZ` (projects scan), `gai_01M8RZC7F8JRWVMZ5SM8W7F9T5` (package scan).
+- Limitation: the analyzer warns "incomplete inventory/findings coverage" per project. This is the bulk analyzer's normal partial claim, not a gap.
+- Scan totals: 16 issues, 92 incidents, effort 92 points. Mandatory 60, Potential 27, Optional 5. 3,853 LOC, 787 API references. All 4 projects are non-SDK-style.
+- ARM64 was not assessed (not requested).
+
+resolved (project reference edges):
+
+- `eShopLegacy.Utilities` -> `eShopLegacy.Common`
+- `eShopLegacyMVC` -> `eShopLegacy.Common`, `eShopLegacy.Utilities`
+- `eShopLegacyMVC.Test` -> `eShopLegacy.Common`, `eShopLegacyMVC`
+
+## Pre-upgrade baseline
+
+The solution cannot be built on this machine, so the baseline state is "not buildable here" and no test counts exist.
+
+- MSBuild (VS 2022 BuildTools) fails on `eShopLegacyMVC.csproj` with MSB4226: `Microsoft.WebApplication.targets` is missing (no Web workload).
+- It fails on Common and Utilities with MSB3644: the net461 targeting pack is missing. The net472 pack is present.
+- The test project fails with missing NuGet packages (`MSTest.TestAdapter` props); packages.config restore was not run.
+- Consequence: the baseline test pass/fail counts cannot be recorded in this environment.
+- Test inventory, from source: `CatalogControllerTest`, `PicControllerTest`, `CatalogDBContextTest`, `CatalogItemTest`, `FileServiceTest`.
+- Planning should either install the Web workload and targeting packs to record the baseline, or accept "unverified baseline" and rely on the net10.0 test run.
+
+## Per-project findings
+
+| Project | TFM / format | Main findings |
+|---|---|---|
+| eShopLegacy.Common | net461, non-SDK, packages.config | Needs SDK-style conversion and retarget. EntityFramework 6.0.0 has no net10.0 build (candidate: EF 6.5.x, which supports net6+, or EF Core). 190 LOC: models (`CatalogItem`, `CatalogBrand`, `CatalogType`, `SessionDemoModel`), `PaginatedItemsViewModel`, `Serializing`. |
+| eShopLegacy.Utilities | net461, non-SDK | Needs SDK-style conversion and retarget. `WebHelper` uses `System.Web.HttpContext.Current.Request.UserAgent` (45 LOC). Replace with `IHttpContextAccessor`/`HttpRequest` and a FrameworkReference to `Microsoft.AspNetCore.App`, or move it into the web project. |
+| eShopLegacyMVC | net472, WAP, ASP.NET MVC 5, packages.config (about 60 packages) | Carries nearly all the work. 2,853 LOC. Mandatory findings: NuGet.0001 (20 incompatible packages), NuGet.0003 (18 packages now in the framework), Feature.0001 (System.Web.Optimization bundling), Feature.1000 (Global.asax). Also Api.0001/0002, binding-redirect rules, and a security finding on 5 packages (NuGet.0004). |
+| eShopLegacyMVC.Test | net472, MSTest 2.2.10, Moq 4.20.72 | Needs SDK-style conversion and retarget. References System.Web.Mvc 5.2.7, EF 6.2.0 and System.Messaging. Controller tests (`CatalogControllerTest`, `PicControllerTest`) depend on MVC 5 types and must be rewritten for ASP.NET Core. MSTest and Moq move to current versions (MSTest 3.x/4.x, Moq 4.20.x). |
+
+## Blockers: packages with no net10.0 build and candidate successors
+
+- `EntityFramework` 6.0.0 (Common), 6.2.0 (MVC, Test). EF 6.5.x runs on net10.0 for the code-first model. Alternative: EF Core 10 (SQL Server provider). This is decision D2.
+- `Microsoft.AspNet.Mvc`, `Razor`, `WebPages`, `WebApi.Core`/`WebHost`/`Client`, `Web.Infrastructure`, `Web.Optimization`/`WebGrease`/`Antlr`. All are System.Web based. Replace with ASP.NET Core MVC (`Microsoft.NET.Sdk.Web`), Razor views and static-asset tags. Web API controllers (`Controllers/Api`, `Controllers/WebApi`) become ASP.NET Core API controllers.
+- `Microsoft.AspNet.Identity.Core`/`EntityFramework`/`Owin`, `Microsoft.Owin.*`, `Owin`. Replace with ASP.NET Core Identity (`Microsoft.AspNetCore.Identity.EntityFrameworkCore`) and cookie authentication. Touches `Startup.cs`, `Startup.Auth.cs`, `IdentityConfig.cs`, `IdentityModels.cs` and `AccountController`. This needs a data decision: ASP.NET Identity v2 schemas differ from Core Identity.
+- `Autofac.Mvc5`/`Autofac.WebApi2`. Replace with built-in DI, or `Autofac.Extensions.DependencyInjection` if Autofac must stay. `ApplicationModule` is small (4 registrations).
+- `Microsoft.ApplicationInsights.Web`/`WindowsServer`/`PerfCounterCollector`/`Agent.Intercept`, `Microsoft.AspNet.TelemetryCorrelation`. Replace with `Microsoft.ApplicationInsights.AspNetCore` (or OpenTelemetry/Azure Monitor distro). `ApplicationInsights.config` is dropped and `httpModules` go with it.
+- `System.Messaging` (MVC `CatalogController` uses `MessageQueue`; the test project references it). Has no .NET Core build. See the `migrating-to-msmq-messaging` skill (`MSMQ.Messaging` package) or replace with another queue. The queue path comes from the `NewItemQueuePath` appSetting.
+- `log4net` 2.0.8 -> 3.x (supports net10.0, small API changes). `Newtonsoft.Json` 12.0.1 -> 13.x (a security finding applies). `Microsoft.Net.Compilers`, `Microsoft.CodeDom.Providers.DotNetCompilerPlatform`, `Modernizr`, `Respond`, `jQuery`, `bootstrap` and `popper.js` as NuGet content packages. Drop the compiler packages. Move client assets to `wwwroot` (static files or LibMan).
+- `System.*` shim packages (Buffers, Memory, Numerics.Vectors, Unsafe, Threading.Tasks.Extensions, IO.Compression, DiagnosticSource and others). Already in the framework (NuGet.0003). Remove them.
+
+## SDK-style conversion needs
+
+- All 4 projects are non-SDK, with packages.config. Convert with `convert_dotnet_project_to_sdk_style`, then change to PackageReference, and remove `AssemblyInfo.cs` duplicates plus the binding redirects (Binding.0003/0004/0006/0007).
+- The MVC project is a WAP with `Web.config`, `Web.Debug.config`, `Web.Release.config`, `Views/Web.config`, `ApplicationInsights.config` and `Global.asax`. Its SDK becomes `Microsoft.NET.Sdk.Web`.
+- No `global.json`, CI pipeline or Dockerfile exists, so none needs updating. The upgrade may add a `global.json` pinning SDK 10.0.x. The machine has SDK 10.0.404 installed.
+
+## ASP.NET MVC to ASP.NET Core port surface (eShopLegacyMVC)
+
+- Controllers (MVC 5): `AccountController`, `CatalogController`, `PicController`, `DocumentsController`, `UserInfoController`, `AspNetSessionController`. Web API: `Api/CatalogController`, `WebApi/BrandsController`, `WebApi/FilesController`. All derive from System.Web types and need `ActionResult`/`IActionResult`, `HttpPostedFileBase`->`IFormFile` and `Server.MapPath`->`IWebHostEnvironment`/`wwwroot` changes (`PicController`).
+- Views: 17 Razor `.cshtml` files, including `_Layout`, `_ViewStart` and `Views/Web.config`. Convert HTML helpers and `@Scripts.Render`/`@Styles.Render`, and add `_ViewImports` with tag helpers. Delete `Views/Web.config`.
+- Bundling: `App_Start/BundleConfig.cs` (System.Web.Optimization, Feature.0001, 6 incidents). Replace with direct `<script>`/`<link>` tags (see the `migrating-mvc-bundling` skill).
+- Global.asax: `Application_Start`, `Session_Start` (writes MachineName and SessionStartTime into the session), `Application_BeginRequest` (log4net `LogicalThreadContext` properties), `Database.SetInitializer`. Move to `Program.cs` middleware and DI. Session `InProc` -> `AddSession` plus `UseSession`.
+- App_Start: `RouteConfig`, `FilterConfig`, `WebApiConfig`, `BundleConfig` -> `MapControllerRoute`, global filters, `AddControllers` options. `IdentityConfig`/`Startup.Auth.cs`/`Startup.cs` -> Core Identity and cookie auth.
+- DI container: Autofac (`ApplicationModule`: `ICatalogService` mock vs real based on `UseMockData`, `CatalogDBContext`, `CatalogDBInitializer`, `CatalogItemHiLoGenerator`) -> `Program.cs` service registrations.
+- Web.config settings to move to `appsettings.json`/options:
+  - connection strings `CatalogDBContext` and `IdentityDBContext` (LocalDB, `Microsoft.eShopOnContainers.Services.CatalogDb` and `IdentityDb`);
+  - appSettings `UseMockData`, `UseCustomizationData`, `files:BasePath`, `files:ServiceAccountId`, `files:ServiceAccountDomain`, `files:ServiceAccountPassword`, `weather:ApiKey`, `NewItemQueuePath`;
+  - client validation flags (`ClientValidationEnabled`, `UnobtrusiveJavaScriptEnabled`), `sessionState`, `httpModules`.
+- Secrets: `files:ServiceAccountPassword` and `weather:ApiKey` are blank in source. Use user-secrets or environment variables, not committed values.
+- Data: `CatalogDBContext` plus `CatalogDBInitializer`/`PreconfiguredData`/`CatalogItemHiLoGenerator` (EF6 code-first initializer and a HiLo ID generator). Port depends on decision D2. If the two hosts share a database, schema changes must stay additive.
+- Test project: 5 test classes (see baseline). `DbSetExtensions` provides EF6 `DbSet` mocking and needs rework for EF Core or EF 6.5.
+
+## Dependency order
+
+1. `eShopLegacy.Common` (leaf)
+2. `eShopLegacy.Utilities` (depends on Common)
+3. `eShopLegacyMVC` (Common, Utilities)
+4. `eShopLegacyMVC.Test` (Common, MVC host)
+
+## Proposed wave outline (outcomes only; the planning Stage owns the final plan)
+
+1. Baseline and tooling: record the baseline if the Web workload and net461 pack can be installed; add `global.json` for SDK 10.0.x. Optional if the user accepts an unverified baseline.
+2. Libraries: `eShopLegacy.Common` and `eShopLegacy.Utilities` are SDK-style, on net10.0 and build. Resolve EF decision and `System.Web` in Utilities.
+3. Web host port: `eShopLegacyMVC` is an SDK-style ASP.NET Core app on net10.0. Split into independently failing slices if large: (a) project, `Program.cs`, configuration and DI; (b) controllers, views and bundling; (c) Identity/auth; (d) data (EF) and initializer; (e) telemetry and System.Messaging.
+4. Tests: `eShopLegacyMVC.Test` is SDK-style on net10.0, and its tests are ported and passing.
+5. Final validation: clean restore/build with SDK 10, `dotnet test`, start the app and serve the catalog home page with HTTP 200, and search for leftover old TFMs, packages.config or SDK pins.
+
+## Open decisions for the planning interview
+
+- D1 `aspnet-port-strategy`: in-place port of `eShopLegacyMVC` vs side-by-side new ASP.NET Core project (incremental, e.g. YARP). Recommended: in-place port. It is a small app (2.9k LOC) and the acceptance criteria require no System.Web or MVC 5 references.
+- D2 `ef-strategy`: EF 6.5.x on net10.0 vs EF Core 10. Recommended: EF Core 10 for the web host and Common. It is the supported path for ASP.NET Core and Identity. EF 6.5 is the lower-risk alternative if behavior parity (initializers, HiLo) matters more. This may warrant a decision spike on `CatalogDBInitializer`/HiLo.
+- D3 `identity-strategy`: ASP.NET Core Identity with a schema migration vs a minimal replacement. Evidence: Owin and Identity v2 usage in `AccountController`/`Startup.Auth.cs`. Recommended: Core Identity with the existing LocalDB schema recreated in dev.
+- D4 `messaging-strategy`: System.Messaging -> MSMQ.Messaging vs another queue or removal. Evidence: `CatalogController` plus `NewItemQueuePath`. Recommended: MSMQ.Messaging (Windows only) to preserve behavior.
+- D5 `telemetry-strategy`: `Microsoft.ApplicationInsights.AspNetCore` vs OpenTelemetry/Azure Monitor. Recommended: ApplicationInsights.AspNetCore.
+- D6 `utilities-system-web`: keep `eShopLegacy.Utilities` as a library using `IHttpContextAccessor`, or fold `WebHelper` (45 LOC) into the web project. Recommended: fold it in and retire the project if nothing else needs it; otherwise convert to a net10.0 library.
+- D7 `baseline-environment`: install the Web workload and net461 pack to record a real baseline, or accept it as not verifiable here. Recommended: try to install in user scope; if not possible, record "not verified".
+- D8 `dependency-versions`: confirm the target versions for `log4net` 3.x, `Newtonsoft.Json` 13.x and MSTest (3.x or later).
+
+Soft checkpoint signals fire (the ASP.NET host is in scope, there are multiple waves and unresolved decisions), so the planning interview must include `plan-checkpoint`.
