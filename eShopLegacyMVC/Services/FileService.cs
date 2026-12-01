@@ -30,7 +30,7 @@ namespace eShopLegacyMVC.Services
                 BasePath = ConfigurationManager.AppSettings["Files:BasePath"],
                 ServiceAccountUsername = ConfigurationManager.AppSettings["Files:ServiceAccountUsername"],
                 ServiceAccountDomain = ConfigurationManager.AppSettings["Files:ServiceAccountDomain"],
-                ServiceAccountPassword = ConfigurationManager.AppSettings["Files:ServiceAccountPassword"]
+                ServiceAccountPassword = SecretSettings.Get("Files:ServiceAccountPassword", "FILES_SERVICE_ACCOUNT_PASSWORD")
             });
 
         public IEnumerable<string> ListFiles()
