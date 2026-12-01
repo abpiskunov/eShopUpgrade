@@ -24,10 +24,17 @@ namespace eShopLegacyMVC.Services
         }
 
         public ServiceBusQueueMessageSender(string fullyQualifiedNamespace, string queueName)
+            : this(fullyQualifiedNamespace, queueName, ns => new ServiceBusClient(ns, new DefaultAzureCredential()))
         {
+        }
+
+        // The client factory lets tests observe the queue the send path targets without a live namespace.
+        public ServiceBusQueueMessageSender(string fullyQualifiedNamespace, string queueName, Func<string, ServiceBusClient> clientFactory)
+        {
+            if (clientFactory == null) throw new ArgumentNullException(nameof(clientFactory));
             this.fullyQualifiedNamespace = fullyQualifiedNamespace;
             this.queueName = ResolveQueueName(queueName);
-            client = new Lazy<ServiceBusClient>(() => new ServiceBusClient(this.fullyQualifiedNamespace, new DefaultAzureCredential()));
+            client = new Lazy<ServiceBusClient>(() => clientFactory(this.fullyQualifiedNamespace));
             sender = new Lazy<ServiceBusSender>(() => client.Value.CreateSender(this.queueName));
         }
 

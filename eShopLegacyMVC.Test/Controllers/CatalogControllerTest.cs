@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.IO;
 using System.Net;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Web.Mvc;
 using System.Xml.Serialization;
+using Azure.Messaging.ServiceBus;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using eShopLegacyMVC.Controllers;
@@ -151,6 +154,49 @@ namespace eShopLegacyMVC.Test.Controllers
             Assert.AreEqual("newitems", new ServiceBusQueueMessageSender("", null).QueueName);
             Assert.AreEqual("newitems", new ServiceBusQueueMessageSender("", "  ").QueueName);
             Assert.AreEqual("custom", new ServiceBusQueueMessageSender("", "custom").QueueName);
+        }
+
+        [DataTestMethod]
+        [DataRow(null, "newitems")]
+        [DataRow("custom-items", "custom-items")]
+        public void Create_Post_WithServiceBusSender_SendsToConfiguredQueue(string configuredQueue, string expectedEntityPath)
+        {
+            // Arrange
+            var sentMessages = new List<ServiceBusMessage>();
+            var mockSbSender = new Mock<ServiceBusSender>();
+            mockSbSender.Setup(s => s.SendMessageAsync(It.IsAny<ServiceBusMessage>(), It.IsAny<CancellationToken>()))
+                .Callback<ServiceBusMessage, CancellationToken>((m, _) => sentMessages.Add(m))
+                .Returns(Task.CompletedTask);
+            var createdEntityPaths = new List<string>();
+            var mockClient = new Mock<ServiceBusClient>();
+            mockClient.Setup(c => c.CreateSender(It.IsAny<string>()))
+                .Callback<string>(createdEntityPaths.Add)
+                .Returns(mockSbSender.Object);
+            string clientNamespace = null;
+            var sender = new ServiceBusQueueMessageSender("example.servicebus.windows.net", configuredQueue,
+                ns => { clientNamespace = ns; return mockClient.Object; });
+            var controller = new CatalogController(_mockCatalogService.Object, sender);
+            var catalogItem = new CatalogItem { Name = "Widget", Price = 12.5m, CatalogTypeId = 2, CatalogBrandId = 3 };
+
+            // Act
+            var result = controller.Create(catalogItem) as RedirectToRouteResult;
+
+            // Assert
+            Assert.AreEqual("example.servicebus.windows.net", clientNamespace);
+            CollectionAssert.AreEqual(new[] { expectedEntityPath }, createdEntityPaths);
+            Assert.AreEqual(1, sentMessages.Count);
+            Assert.AreEqual("New catalog item", sentMessages[0].Subject);
+            Assert.AreEqual("application/xml", sentMessages[0].ContentType);
+            CatalogItem sent;
+            using (var stream = sentMessages[0].Body.ToStream())
+            {
+                sent = (CatalogItem)new XmlSerializer(typeof(CatalogItem)).Deserialize(stream);
+            }
+            Assert.AreEqual("Widget", sent.Name);
+            Assert.AreEqual(12.5m, sent.Price);
+            Assert.AreEqual(2, sent.CatalogTypeId);
+            Assert.AreEqual(3, sent.CatalogBrandId);
+            Assert.AreEqual("Index", result.RouteValues["action"]);
         }
 
         [TestMethod]
