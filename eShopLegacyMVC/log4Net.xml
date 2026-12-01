@@ -1,15 +1,10 @@
-﻿<log4net>
+<log4net>
   <root>
     <level value="ALL" />
-    <appender-ref ref="file" />
+    <appender-ref ref="trace" />
   </root>
-  <appender name="file" type="log4net.Appender.RollingFileAppender">
-    <file value="logFiles\myapp.log" />
-    <appendToFile value="true" />
-    <rollingStyle value="Size" />
-    <maxSizeRollBackups value="5" />
-    <maximumFileSize value="10MB" />
-    <staticLogFileName value="true" />
+  <!-- App Service captures System.Diagnostics.Trace output via Application Logging / Application Insights -->
+  <appender name="trace" type="log4net.Appender.TraceAppender">
     <layout type="log4net.Layout.PatternLayout">
       <conversionPattern value="%date [%thread] %property{activity} %level %logger - %property{requestinfo}%newline%message%newline%newline" />
     </layout>
