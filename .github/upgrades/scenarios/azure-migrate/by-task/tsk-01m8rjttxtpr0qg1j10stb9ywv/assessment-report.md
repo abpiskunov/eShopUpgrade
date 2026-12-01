@@ -16,11 +16,25 @@ No application edits were made. Findings stay in the live graph; this file recor
 - Live assessment-owned findings: 12 (2 required, 3 potential, 7 optional; 10 navigable places).
 - The final progress message quoted 24 findings, which is the scanner's raw count. The live graph's 12 is authoritative for this assessment.
 
-## Significant findings (by category; see graph lens `assessment_unit_findings` for rules and locations)
-- Required, identity: Windows authentication detected.
-- Required, storage: Logging to local or network paths detected.
-- Potential: in-proc session state (hosting); connection string detected (other); hardcoded URLs (storage).
-- Optional: System.Data.SqlClient dependency (data); static content, newer target framework (hosting, two units); hardcoded sensitive data and connection strings without configuration builders (identity); native API calls (storage).
+## Significant findings
+Source: live lenses `assessment_unit_findings` and `assessment_places` at revision 3553. "No navigable line" means the analyzer reported the incident at file/project level without a source line.
+
+| Severity | Rule | Category | Project | Finding | Locations |
+|---|---|---|---|---|---|
+| required | `Identity.0002` | identity | eShopLegacyMVC | Windows authentication detected | no navigable line |
+| required | `Local.0004` | storage | eShopLegacyMVC | Logging to local or network paths detected | no navigable line |
+| potential | `Scale.0002` | hosting | eShopLegacyMVC | Session state stored in-proc | no navigable line |
+| potential | `Connection.0001` | other | eShopLegacyMVC | Connection string detected | no navigable line |
+| potential | `Local.0006` | storage | eShopLegacyMVC | Hardcoded URLs detected | `eShopLegacyMVC/Models/IdentityModels.cs:28`, `eShopLegacyMVC/Services/WeatherService.cs:12` |
+| optional | `Local.0009` | storage | eShopLegacyMVC | Native API calls (`LogonUser`, advapi32.dll) | `eShopLegacyMVC/Services/FileService.cs:19`, `eShopLegacyMVC/Services/FileService.cs:87` |
+| optional | `Security.0003` | identity | eShopLegacyMVC | Hardcoded sensitive data detected | `eShopLegacyMVC/Models/AccountViewModels.cs:14,31,35,36` (2 places on line 36), `eShopLegacyMVC/Services/FileService.cs:33` |
+| optional | `Security.0002` | identity | eShopLegacyMVC | Connection strings without configuration builders | no navigable line |
+| optional | `Database.0003` | data | eShopLegacyMVC | System.Data.SqlClient dependency | no navigable line |
+| optional | `Scale.0001` | hosting | eShopLegacyMVC | Static content detected | no navigable line |
+| optional | `Runtime.0002` | hosting | eShopLegacy.Common | Upgrade to newer target framework | no navigable line |
+| optional | `Runtime.0002` | hosting | eShopLegacy.Utilities | Upgrade to newer target framework | no navigable line |
+
+`eShopLegacyMVC.Test` has no assessment-owned findings (assessed, partial coverage). `Security.0003` places flag the word "password" in view models and `FileService`; the analyzer does not prove embedded credentials.
 
 ## Limitations
 - Coverage is partial for all four projects; absence of findings is not evidence of readiness.
