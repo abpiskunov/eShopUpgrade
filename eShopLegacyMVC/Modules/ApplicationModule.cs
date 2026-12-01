@@ -28,6 +28,10 @@ namespace eShopLegacyMVC.Modules
                     .InstancePerLifetimeScope();
             }
 
+            builder.RegisterType<ServiceBusCatalogItemMessageSender>()
+                .As<ICatalogItemMessageSender>()
+                .SingleInstance();
+
             builder.RegisterType<CatalogDBContext>()
                 .InstancePerLifetimeScope();
 
