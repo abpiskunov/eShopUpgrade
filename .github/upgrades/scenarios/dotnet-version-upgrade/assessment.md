@@ -13,7 +13,7 @@ Limitations: bulk analyzer's "incomplete inventory/findings coverage" warnings p
 
 Totals (project scan): 16 issues, 92 incidents, 92 story points; Mandatory 60, Potential 27, Optional 5. Top rules: NuGet.0001 x20 (package incompatible with net10.0), NuGet.0003 x18 (functionality in framework), NuGet.0002 x11 (upgrade recommended), Api.0002 x8, Binding.0006 x6.
 
-Build assets: no `global.json`, `Directory.Build.*`, CI pipeline (yml) or Dockerfile exists (verified by recursive file search). All 3 `packages.config` files and all 4 csproj are legacy non-SDK format.
+Build assets: no `global.json`, `Directory.Build.*`, CI pipeline (yml) or Dockerfile exists (verified by recursive file search). All 4 csproj are legacy non-SDK format; 3 of them (Common, eShopLegacyMVC, eShopLegacyMVC.Test) use `packages.config`. Utilities has none.
 
 ## Projects and resolved references
 
@@ -28,7 +28,7 @@ resolved: [{project: eShopLegacy.Common, reason: no project dependencies}, {proj
 
 ## Blockers
 
-1. All 4 projects are non-SDK format (Project.0001/0002) with packages.config; SDK-style conversion and PackageReference migration are required first.
+1. All 4 projects are non-SDK format (Project.0001/0002); 3 of them use packages.config (Utilities does not). SDK-style conversion, and PackageReference migration for the 3, are required first.
 2. **eShopLegacyMVC** is System.Web based: Global.asax, `HttpApplication`, `Session_Start`, `HttpContext.Current`, App_Start (Bundle/Filter/Route/WebApi/Identity/Startup.Auth), OWIN/Katana, `DependencyResolver`, Razor views with Web.config. None of this exists on net10.0; it needs a port to ASP.NET Core (Program.cs, MVC controllers/views, middleware, Kestrel).
 3. Incompatible packages (NuGet.0001, eShopLegacyMVC): Microsoft.AspNet.Mvc/Razor/WebPages/WebApi.*, Microsoft.AspNet.Web.Optimization + WebGrease + Antlr (bundling), Microsoft.AspNet.Identity.* (Core/EntityFramework/Owin), Microsoft.Owin.*, Owin, Microsoft.AspNet.SessionState.SessionStateModule, Microsoft.AspNet.TelemetryCorrelation, Microsoft.Web.Infrastructure, Microsoft.CodeDom.Providers.DotNetCompilerPlatform, Microsoft.Net.Compilers, Autofac.Mvc5, Autofac.WebApi2, Microsoft.ApplicationInsights.Web/WindowsServer and Agent.Intercept.
 4. **Entity Framework 6** (Common 6.0.0, MVC 6.2.0): EF6 6.5 runs on net10.0 but uses `Database.SetInitializer`, `CatalogDBInitializer`, `DbSet` mocks in tests; decide EF6 6.5 vs EF Core (see decisions). Identity-on-EF6 (`IdentityModels`) has no direct port.
@@ -42,7 +42,7 @@ resolved: [{project: eShopLegacy.Common, reason: no project dependencies}, {proj
 - Api.0002 (source-incompatible APIs) in Common and Utilities, plus Api.0001: `System.Web` usage in Utilities `WebHelper.cs` and Common models; Utilities must drop System.Web or use `Microsoft.AspNetCore.Http` via FrameworkReference.
 - Pkg.0003: version divergence across projects (e.g. System.Threading.Tasks.Extensions 4.5.2 vs 4.5.4, EF 6.0.0 vs 6.2.0).
 - Configuration: appSettings in Web.config (`UseMockData`, `UseCustomizationData`, `files:*`, `weather:ApiKey`, `NewItemQueuePath` MSMQ path) move to appsettings.json; `files:BasePath` is a UNC path and service account credentials are empty strings.
-- System.Messaging/MSMQ (`NewItemQueuePath`) has no .NET 10 support; confirm whether it is used (Feature.0001/1000 findings).
+- System.Messaging/MSMQ has no .NET 10 support and is in use: the catalog POST Create path calls `QueueItemCreatedMessage`, which sends to a `MessageQueue` at `NewItemQueuePath` (`eShopLegacyMVC/Controllers/CatalogController.cs:69-90`). The open question is whether that behavior must be preserved and how (replace, drop, abstract), not whether it is used.
 - Client assets (bootstrap, jQuery, Modernizr, popper, Respond) are NuGet-delivered content under Scripts/Content; move to wwwroot.
 - Session state, `ApplicationInsights.config`, log4net config need ASP.NET Core equivalents.
 - Static files, `Web.Debug/Release.config` transforms become appsettings.{Environment}.json.
@@ -55,7 +55,7 @@ resolved: [{project: eShopLegacy.Common, reason: no project dependencies}, {proj
 3. `identity-approach`: ASP.NET Core Identity (EF-based) replacing ASP.NET Identity 2 + OWIN cookie auth (recommended) vs remove auth.
 4. `di-and-logging`: Autofac via `Autofac.Extensions.DependencyInjection` (recommended) vs built-in DI; log4net vs `Microsoft.Extensions.Logging`; App Insights SDK for ASP.NET Core.
 5. `bundling-and-assets`: drop System.Web.Optimization, serve static files from wwwroot (recommended) vs add a bundler.
-6. `unsupported-features`: MSMQ `NewItemQueuePath`, Web API controllers (`Controllers/WebApi`, `Controllers/Api`), session demo: port, replace or remove. Needs a short spike if MSMQ is actually used.
+6. `unsupported-features`: MSMQ `NewItemQueuePath`, Web API controllers (`Controllers/WebApi`, `Controllers/Api`), session demo: port, replace or remove. MSMQ is confirmed in use in Create (CatalogController.cs:69-90); decide whether to preserve it and with what replacement.
 7. `test-strategy`: rewrite controller tests for ASP.NET Core MVC and move to MSTest 3/4 (recommended).
 
 Soft checkpoint applies (.NET Framework project and ASP.NET host in scope, blockers present, multiple waves).
