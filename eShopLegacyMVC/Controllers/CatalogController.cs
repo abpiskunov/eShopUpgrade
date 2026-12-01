@@ -1,6 +1,4 @@
 ﻿using System.Collections.Generic;
-using System.Configuration;
-using System.Messaging;
 using System.Net;
 using System.Web.Mvc;
 using eShopLegacyMVC.Models;
@@ -14,10 +12,12 @@ namespace eShopLegacyMVC.Controllers
         private static readonly ILog _log = LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
         private ICatalogService service;
+        private INewItemMessageSender newItemSender;
 
-        public CatalogController(ICatalogService service)
+        public CatalogController(ICatalogService service, INewItemMessageSender newItemSender)
         {
             this.service = service;
+            this.newItemSender = newItemSender;
         }
 
         // GET /[?pageSize=3&pageIndex=10]
@@ -78,17 +78,7 @@ namespace eShopLegacyMVC.Controllers
 
         private void QueueItemCreatedMessage(CatalogItem catalogItem)
         {
-            using (var queue = new MessageQueue(ConfigurationManager.AppSettings["NewItemQueuePath"]))
-            {
-                var message = new Message
-                {
-                    Formatter = new XmlMessageFormatter(new[] { typeof(CatalogItem) }),
-                    Body = catalogItem,
-                    Label = "New catalog item"
-                };
-
-                queue.Send(message);
-            }
+            newItemSender.Send(NewItemMessage.From(catalogItem));
         }
 
         // GET: Catalog/Edit/5

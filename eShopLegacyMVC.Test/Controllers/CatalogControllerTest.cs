@@ -16,13 +16,49 @@ namespace eShopLegacyMVC.Test.Controllers
     public class CatalogControllerTest
     {
         private Mock<ICatalogService> _mockCatalogService;
+        private FakeNewItemMessageSender _fakeSender;
         private CatalogController _controller;
+
+        private class FakeNewItemMessageSender : INewItemMessageSender
+        {
+            public List<NewItemMessage> Sent { get; } = new List<NewItemMessage>();
+
+            public void Send(NewItemMessage message) => Sent.Add(message);
+        }
 
         [TestInitialize]
         public void Setup()
         {
             _mockCatalogService = new Mock<ICatalogService>();
-            _controller = new CatalogController(_mockCatalogService.Object);
+            _fakeSender = new FakeNewItemMessageSender();
+            _controller = new CatalogController(_mockCatalogService.Object, _fakeSender);
+        }
+
+        [TestMethod]
+        public void Create_Post_WithValidModel_SendsOneMessageWithXmlBodyAndLabel()
+        {
+            var catalogItem = new CatalogItem { Id = 7, Name = "Widget", Price = 1.5m };
+
+            var result = _controller.Create(catalogItem) as RedirectToRouteResult;
+
+            Assert.IsNotNull(result);
+            _mockCatalogService.Verify(s => s.CreateCatalogItem(catalogItem), Times.Once);
+            Assert.AreEqual(1, _fakeSender.Sent.Count);
+            Assert.AreEqual("New catalog item", _fakeSender.Sent[0].Label);
+            var body = _fakeSender.Sent[0].Body;
+            Assert.IsTrue(body.Contains("<CatalogItem"), body);
+            Assert.IsTrue(body.Contains("<Name>Widget</Name>"), body);
+            Assert.IsTrue(body.Contains("<Id>7</Id>"), body);
+        }
+
+        [TestMethod]
+        public void Create_Post_WithInvalidModel_DoesNotSendMessage()
+        {
+            _controller.ModelState.AddModelError("Name", "Required");
+
+            _controller.Create(new CatalogItem());
+
+            Assert.AreEqual(0, _fakeSender.Sent.Count);
         }
 
         [TestMethod]
