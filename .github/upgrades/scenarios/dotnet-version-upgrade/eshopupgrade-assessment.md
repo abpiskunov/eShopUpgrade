@@ -1,7 +1,6 @@
 # eShopUpgrade .NET 10 (LTS) assessment
 
-Repository: abpiskunov/eShopUpgrade (rep_01M8W5X83H0CFBTXBAJ93ZX3NR). Target: net10.0 (user-confirmed, key `target-framework`). Scope: whole repository, no exclusions.
-
+Repository: abpiskunov/eShopUpgrade (rep_01M8W5X83H0CFBTXBAJ93ZX3NR). Target: net10.0 (user-confirmed, key `target-framework`). Scope: whole repository, no exclusions. Committed copy: .github/upgrades/scenarios/dotnet-version-upgrade/eshopupgrade-assessment.md (identical text).
 Assessment record: `assessment_01M8W6FPYX9ADT0FRP9YWETJA0` (owner task tsk_01M8W6EG87Z9SWS91EPB1JSTG4, status completed, repository state done), scanned at commit 40c861dd197a519ee777c4fb3de5a995e440128e. Project-scan import: gai_01M8W6HDFRAFX9504J9ZNBKVZA; package-scan import: gai_01M8W6JDZ5ZD2KWFM6XBW7GW9D. No project directory changed between the scanned commit and this document's commit (only this file was added).
 
 ## Scope and coverage
