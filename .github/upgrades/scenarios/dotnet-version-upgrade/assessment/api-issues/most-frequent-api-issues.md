@@ -2,7 +2,7 @@
 
 [← Back to the assessment index](../../assessment.md)
 
-> Detected findings only, not exhaustive: eShopLegacyMVC and eShopLegacyMVC.Test could not be code-analyzed, so their System.Web and other API gaps are missing here.
+> Detected findings only, not exhaustive: all 9 issues listed come from eShopLegacy.Common and eShopLegacy.Utilities. eShopLegacyMVC and eShopLegacyMVC.Test could only be partially code-analyzed (their observed APIs were all reported compatible), so their System.Web and other API gaps are missing here.
 
 | API | Count | Percentage | Category |
 | :--- | :---: | :---: | :--- |

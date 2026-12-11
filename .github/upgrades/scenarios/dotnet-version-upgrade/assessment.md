@@ -44,7 +44,7 @@ Detailed findings live alongside this file in `assessment/`. This page is the in
 | [eShopLegacyMVC.Test\eShopLegacyMVC.Test.csproj](assessment/projects/eShopLegacyMVC.Test.md) | net472 | 🟢 Low | — | 6 | 0 (partial) | 3 |  | ClassicClassLibrary, Sdk Style = False |
 | [eShopLegacyMVC\eShopLegacyMVC.csproj](assessment/projects/eShopLegacyMVC.md) | net472 | 🔴 High | 🧪 Recommended | 47 | 0 (partial) | 9 |  | Wap, Sdk Style = False |
 
-> **Partial analysis:** code analysis could not compile eShopLegacyMVC and eShopLegacyMVC.Test, so their source/API findings are incomplete. "0" API issues for them means none were detected, not none exist. The web app certainly has System.Web gaps (for example `HttpRequest.RawUrl` in `Global.asax.cs`). Package, project-format and binding findings are complete. Re-scan after SDK-style conversion. API totals below cover Common and Utilities only.
+> **Partial analysis:** code analysis could not compile eShopLegacyMVC and eShopLegacyMVC.Test, so their source/API findings are incomplete. "0" API issues for them means none were detected, not none exist. The web app certainly has System.Web gaps (for example `HttpRequest.RawUrl` in `Global.asax.cs`). Package, project-format and binding findings are complete. Re-scan after SDK-style conversion. The API totals below are observations across all four projects, including the partial results: 787 = Common 196 + Utilities 9 + eShopLegacyMVC 441 (partial) + eShopLegacyMVC.Test 141 (partial). All 9 detected API issues (1 binary + 8 source incompatible) come from Common and Utilities; the 582 observations from the two partial projects were all reported compatible.
 🧪 **Test Coverage** — projects risky enough to add behavior-locking tests before upgrading, to catch regressions the upgrade may introduce. Requires the **dotnet-test** plugin.
 
 ### Package Compatibility
@@ -64,7 +64,7 @@ Detailed findings live alongside this file in `assessment/`. This page is the in
 | 🟡 Source Incompatible | 8 | Medium - Needs re-compilation and potential conflicting API error fixing |
 | 🔵 Behavioral change | 0 | Low - Behavioral changes that may require testing at runtime |
 | ✅ Compatible | 778 |  |
-| ***Total APIs Analyzed*** | ***787*** |  |
+| ***Total APIs Analyzed*** | ***787*** | All 4 projects; MVC and MVC.Test partial |
 
 ### Binding Redirect Configuration
 
@@ -95,7 +95,7 @@ Detailed findings live alongside this file in `assessment/`. This page is the in
 | P:System.Web.HttpRequest.UserAgent | 1 | 11.1% | Source Incompatible |
 | T:System.Web.HttpRequest | 1 | 11.1% | Source Incompatible |
 
-The table above is the top 10. See [the complete list](assessment/api-issues/most-frequent-api-issues.md) for every API detected. It is not exhaustive: eShopLegacyMVC and eShopLegacyMVC.Test were not code-analyzed (see the partial-analysis note above).
+The table above is the top 10. See [the complete list](assessment/api-issues/most-frequent-api-issues.md) for every API detected. It is not exhaustive: eShopLegacyMVC and eShopLegacyMVC.Test were only partially code-analyzed (see the partial-analysis note above).
 
 ## Detailed Reports
 
