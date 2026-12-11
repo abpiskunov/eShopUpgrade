@@ -115,7 +115,7 @@ The table above is the top 10. See [the complete list](assessment/api-issues/mos
 
 ## Synthesis (eShopUpgrade, target net10.0 LTS)
 
-Assessment: `assessment_01M9H8A4QA846Q347ZAG05TPWN` (scenario dotnet-upgrade, scanned at revision 40c861dd with packages restored). Picked projects: 4. `resolved: []` (the graph shows no related project outside the list). Coverage: 4 of 4 units assessed with complete source analysis (an earlier attempt, `assessment_01M9H82VHY71VFGDSY25RESPEA`, could not compile MVC and Test because NuGet packages were not restored; it is superseded).
+Assessment: `assessment_01M9H8A4QA846Q347ZAG05TPWN` (scenario dotnet-upgrade, scanned at revision 0119cdd85fd5d5257644242482f1a199ef140334 with packages restored; project and source files are identical to base 40c861dd, only assessment Markdown differs). Picked projects: 4. `resolved: []` (the graph shows no related project outside the list). Coverage: 4 of 4 units assessed with complete source analysis (an earlier attempt, `assessment_01M9H82VHY71VFGDSY25RESPEA`, could not compile MVC and Test because NuGet packages were not restored; it is superseded).
 
 Dependency graph: Common <- Utilities <- eShopLegacyMVC <- eShopLegacyMVC.Test. MVC also references Common directly, and Test references Common and MVC directly.
 
