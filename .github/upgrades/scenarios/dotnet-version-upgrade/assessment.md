@@ -29,11 +29,11 @@ Detailed findings live alongside this file in `assessment/`. This page is the in
 | Total Projects | 4 | All require upgrade |
 | Total NuGet Packages | 62 | 29 need upgrade |
 | Total Code Files | 64 |  |
-| Total Code Files with Incidents | 15 |  |
+| Total Code Files with Incidents | 40 |  |
 | Total Lines of Code | 3853 |  |
-| Total Number of Issues | 92 |  |
+| Total Number of Issues | 635 |  |
 | Proposed Target Framework | net10.0 |  |
-| Estimated LOC to modify | 9+ | at least 0.2% of codebase |
+| Estimated LOC to modify | 539+ | at least 14.0% of codebase |
 
 ### Projects Compatibility
 
@@ -41,8 +41,8 @@ Detailed findings live alongside this file in `assessment/`. This page is the in
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | [eShopLegacy.Common\eShopLegacy.Common.csproj](assessment/projects/eShopLegacy.Common.md) | net461 | 🟢 Low | 🧪 Recommended | 1 | 3 | 1 | 3+ | ClassicClassLibrary, Sdk Style = False |
 | [eShopLegacy.Utilities\eShopLegacy.Utilities.csproj](assessment/projects/eShopLegacy.Utilities.md) | net461 | 🟢 Low | 🧪 Recommended | 0 | 6 | 1 | 6+ | ClassicClassLibrary, Sdk Style = False |
-| [eShopLegacyMVC.Test\eShopLegacyMVC.Test.csproj](assessment/projects/eShopLegacyMVC.Test.md) | net472 | 🟢 Low | — | 6 | 0 | 3 |  | ClassicClassLibrary, Sdk Style = False |
-| [eShopLegacyMVC\eShopLegacyMVC.csproj](assessment/projects/eShopLegacyMVC.md) | net472 | 🔴 High | 🧪 Recommended | 47 | 0 | 9 |  | Wap, Sdk Style = False |
+| [eShopLegacyMVC.Test\eShopLegacyMVC.Test.csproj](assessment/projects/eShopLegacyMVC.Test.md) | net472 | 🔴 High | — | 6 | 67 | 3 | 67+ | ClassicClassLibrary, Sdk Style = False |
+| [eShopLegacyMVC\eShopLegacyMVC.csproj](assessment/projects/eShopLegacyMVC.md) | net472 | 🔴 High | 🧪 Recommended | 47 | 463 | 9 | 463+ | Wap, Sdk Style = False |
 
 🧪 **Test Coverage** — projects risky enough to add behavior-locking tests before upgrading, to catch regressions the upgrade may introduce. Requires the **dotnet-test** plugin.
 
@@ -59,11 +59,11 @@ Detailed findings live alongside this file in `assessment/`. This page is the in
 
 | Category | Count | Impact |
 | :--- | :---: | :--- |
-| 🔴 Binary Incompatible | 1 | High - Require code changes |
-| 🟡 Source Incompatible | 8 | Medium - Needs re-compilation and potential conflicting API error fixing |
-| 🔵 Behavioral change | 0 | Low - Behavioral changes that may require testing at runtime |
-| ✅ Compatible | 778 |  |
-| ***Total APIs Analyzed*** | ***787*** |  |
+| 🔴 Binary Incompatible | 427 | High - Require code changes |
+| 🟡 Source Incompatible | 110 | Medium - Needs re-compilation and potential conflicting API error fixing |
+| 🔵 Behavioral change | 2 | Low - Behavioral changes that may require testing at runtime |
+| ✅ Compatible | 2648 |  |
+| ***Total APIs Analyzed*** | ***3187*** |  |
 
 ### Binding Redirect Configuration
 
@@ -79,20 +79,25 @@ Detailed findings live alongside this file in `assessment/`. This page is the in
 
 | Technology | Issues | Percentage | Migration Path |
 | :--- | :---: | :---: | :--- |
-| ASP.NET Framework (System.Web) | 6 | 66.7% | Legacy ASP.NET Framework APIs for web applications (System.Web.*) that don't exist in ASP.NET Core due to architectural differences. ASP.NET Core represents a complete redesign of the web framework. Migrate to ASP.NET Core equivalents or consider System.Web.Adapters package for compatibility. |
-| Deprecated Remoting & Serialization | 3 | 33.3% | Legacy .NET Remoting, BinaryFormatter, and related serialization APIs that are deprecated and removed for security reasons. Remoting provided distributed object communication but had significant security vulnerabilities. Migrate to gRPC, HTTP APIs, or modern serialization (System.Text.Json, protobuf). |
+| ASP.NET Framework (System.Web) | 458 | 85.0% | Legacy ASP.NET Framework APIs for web applications (System.Web.*) that don't exist in ASP.NET Core due to architectural differences. ASP.NET Core represents a complete redesign of the web framework. Migrate to ASP.NET Core equivalents or consider System.Web.Adapters package for compatibility. |
+| Legacy Configuration System | 18 | 3.3% | Legacy XML-based configuration system (app.config/web.config) that has been replaced by a more flexible configuration model in .NET Core. The old system was rigid and XML-based. Migrate to Microsoft.Extensions.Configuration with JSON/environment variables; use System.Configuration.ConfigurationManager NuGet package as interim bridge if needed. |
+| MSMQ & Message Queuing | 11 | 2.0% | Microsoft Message Queue (MSMQ) APIs for Windows-based message queuing that are not supported in .NET Core/.NET. MSMQ is a Windows-specific technology. Migrate to RabbitMQ, Azure Service Bus, or other modern message queues. |
+| Deprecated Remoting & Serialization | 3 | 0.6% | Legacy .NET Remoting, BinaryFormatter, and related serialization APIs that are deprecated and removed for security reasons. Remoting provided distributed object communication but had significant security vulnerabilities. Migrate to gRPC, HTTP APIs, or modern serialization (System.Text.Json, protobuf). |
 
 ### Most Frequent API Issues
 
 | API | Count | Percentage | Category |
 | :--- | :---: | :---: | :--- |
-| T:System.Runtime.Serialization.Formatters.Binary.BinaryFormatter | 2 | 22.2% | Source Incompatible |
-| T:System.Web.HttpContext | 2 | 22.2% | Source Incompatible |
-| M:System.Runtime.Serialization.Formatters.Binary.BinaryFormatter.UnsafeDeserialize(System.IO.Stream,System.Runtime.Remoting.Messaging.HeaderHandler) | 1 | 11.1% | Binary Incompatible |
-| P:System.Web.HttpContext.Current | 1 | 11.1% | Source Incompatible |
-| P:System.Web.HttpContext.Request | 1 | 11.1% | Source Incompatible |
-| P:System.Web.HttpRequest.UserAgent | 1 | 11.1% | Source Incompatible |
-| T:System.Web.HttpRequest | 1 | 11.1% | Source Incompatible |
+| T:System.Web.Mvc.ActionResult | 35 | 6.5% | Binary Incompatible |
+| T:System.Web.Mvc.ViewResult | 18 | 3.3% | Binary Incompatible |
+| M:System.Web.Mvc.Controller.View(System.Object) | 13 | 2.4% | Binary Incompatible |
+| M:System.Web.Mvc.Controller.#ctor | 12 | 2.2% | Binary Incompatible |
+| T:System.Web.HttpContext | 10 | 1.9% | Source Incompatible |
+| P:System.Configuration.ConfigurationManager.AppSettings | 9 | 1.7% | Source Incompatible |
+| P:System.Web.Mvc.ControllerBase.ViewBag | 9 | 1.7% | Binary Incompatible |
+| T:System.Configuration.ConfigurationManager | 9 | 1.7% | Source Incompatible |
+| M:System.Web.Mvc.HttpPostAttribute.#ctor | 8 | 1.5% | Binary Incompatible |
+| T:System.Web.HttpContextBase | 8 | 1.5% | Source Incompatible |
 
 The table above is the top 10. See [the complete list](assessment/api-issues/most-frequent-api-issues.md) for every affected API.
 
@@ -108,35 +113,35 @@ The table above is the top 10. See [the complete list](assessment/api-issues/mos
 - [eShopLegacyMVC.Test\eShopLegacyMVC.Test.csproj](assessment/projects/eShopLegacyMVC.Test.md)
 - [eShopLegacyMVC\eShopLegacyMVC.csproj](assessment/projects/eShopLegacyMVC.md)
 
-
-
 ## Synthesis (eShopUpgrade, target net10.0 LTS)
 
-Assessment: `assessment_01M9H82VHY71VFGDSY25RESPEA` (scenario dotnet-upgrade, revision 40c861dd). Picked projects: 4. `resolved: []` (no related project outside the list). Coverage: 4 of 4 units observed.
+Assessment: `assessment_01M9H8A4QA846Q347ZAG05TPWN` (scenario dotnet-upgrade, scanned at revision 40c861dd with packages restored). Picked projects: 4. `resolved: []` (the graph shows no related project outside the list). Coverage: 4 of 4 units assessed with complete source analysis (an earlier attempt, `assessment_01M9H82VHY71VFGDSY25RESPEA`, could not compile MVC and Test because NuGet packages were not restored; it is superseded).
+
+Dependency graph: Common <- Utilities <- eShopLegacyMVC <- eShopLegacyMVC.Test. MVC also references Common directly, and Test references Common and MVC directly.
 
 | Project | Current TFM | Format | Notes |
 | :--- | :--- | :--- | :--- |
-| eShopLegacy.Common | net461 | Legacy csproj, packages.config | EF 6.0.0; source-incompatible APIs; leaf of the graph |
-| eShopLegacy.Utilities | net461 | Legacy csproj | References Common; 6 API issues (System.Web.HttpContext/HttpRequest, BinaryFormatter) |
-| eShopLegacyMVC | net472 | Legacy WAP csproj, packages.config, Web.config, Global.asax | ASP.NET MVC 5 / System.Web; references Common and Utilities; difficulty High, 47 package issues |
-| eShopLegacyMVC.Test | net472 | Legacy csproj, packages.config | MSTest 2.2.10, Moq; references eShopLegacyMVC |
+| eShopLegacy.Common | net461 | Legacy csproj, packages.config | EF 6.0.0; leaf of the graph; contains the BinaryFormatter use (Utilities/Serializing.cs); Low difficulty |
+| eShopLegacy.Utilities | net461 | Legacy csproj | References Common; System.Web.HttpContext/HttpRequest uses; Low difficulty |
+| eShopLegacyMVC | net472 | Legacy WAP csproj, packages.config, Web.config, Global.asax | ASP.NET MVC 5 / System.Web; High difficulty; 47 package issues, 463 API issues |
+| eShopLegacyMVC.Test | net472 | Legacy csproj, packages.config | MSTest 2.2.10, Moq; 67 API issues (System.Web.Mvc types used by tests); High difficulty |
 
-Code analysis could not compile eShopLegacyMVC and eShopLegacyMVC.Test, so code-based findings for them are partial and not evidence of absence.
-
-### Package incompatibilities (no net10.0 asset or successor needed)
+### Package incompatibilities (20 incompatible, 9 upgrade-recommended of 62)
 
 - MVC / Web stack: Microsoft.AspNet.Mvc, Razor, WebPages, Web.Optimization (bundling), WebApi.Core/WebHost, Web.Infrastructure, SessionState module (in-framework or removed; replace with ASP.NET Core equivalents).
 - Identity / OWIN: Microsoft.AspNet.Identity.Core/EntityFramework/Owin, Microsoft.Owin, Owin.Host.SystemWeb, Owin.Security(.Cookies/.OAuth) (Cookies and JwtBearer authentication replace the last two).
 - DI: Autofac.Mvc5 and Autofac.WebApi2 are incompatible; Autofac 4.9.1 core is compatible.
 - Telemetry: ApplicationInsights.Web, Agent.Intercept, AspNet.TelemetryCorrelation (replace with Microsoft.ApplicationInsights.AspNetCore).
+- Compiler packages: Microsoft.CodeDom.Providers.DotNetCompilerPlatform and Microsoft.Net.Compilers are not needed on SDK-style.
 - Others: Antlr 3.5 (replace with Antlr4), log4net 2.0.8 (to 3.x), jQuery and jQuery.Validation (version bumps), Newtonsoft.Json 12.0.1 (to 13.x), EntityFramework 6.0.0/6.2.0 (to 6.5.x, which supports .NET Core), System.* backport packages (drop or take 10.0.x).
 
-### API incompatibilities
+### API incompatibilities (427 binary, 110 source incompatible)
 
-- System.Web: HttpContext.Current, HttpRequest.UserAgent (Utilities and MVC).
-- ASP.NET MVC 5 types, Web.config, Global.asax, App_Start bundling/routing/filters: no direct ASP.NET Core equivalent.
-- BinaryFormatter (including UnsafeDeserialize, binary incompatible): removed in modern .NET.
-- Binding redirects (14 findings): obsolete after SDK-style conversion.
+- System.Web (about 458 issues, 85%): System.Web.Mvc ActionResult/ViewResult/Controller/ViewBag/HttpPost, HttpContext(Base), HttpRequest. No direct ASP.NET Core equivalent.
+- Web.config, Global.asax, App_Start bundling/routing/filters: replaced by Program.cs, appsettings.json, middleware and the ASP.NET Core bundling/static-asset story. System.Configuration.ConfigurationManager (18 issues) can bridge interim.
+- Legacy MSMQ / System.Messaging (11 issues): not supported on .NET; needs a replacement or removal decision.
+- BinaryFormatter (Common's Utilities/Serializing.cs and CatalogController): removed in modern .NET.
+- Binding redirects (14 findings): obsolete on .NET. SDK-style conversion alone does not remove .NET Framework binding redirects; they go on retarget.
 
 ### Port decisions for the upgrade planning interview
 
@@ -144,13 +149,13 @@ Code analysis could not compile eShopLegacyMVC and eShopLegacyMVC.Test, so code-
 2. EF6 on .NET (EF 6.5.x) vs migrating to EF Core.
 3. ASP.NET Identity 2.x to ASP.NET Core Identity (schema/password-hash compatibility).
 4. Autofac (Autofac.Extensions.DependencyInjection) vs built-in DI.
-5. Replacement for BinaryFormatter use.
+5. Replacement for BinaryFormatter and MSMQ use.
 
 Also required: SDK-style/PackageReference conversion for all four projects (do it on the current TFM first), and an MSTest upgrade (2.2.10 to MSTest 3.x/4.x) with Moq/Castle retained.
 
 ### Suggested dependency-first waves
 
-1. eShopLegacy.Common: SDK-style conversion, retarget (multi-target or net10.0), EF update.
-2. eShopLegacy.Utilities: SDK-style, retarget, replace System.Web and BinaryFormatter uses.
+1. eShopLegacy.Common: SDK-style conversion, retarget (multi-target or net10.0), EF update, BinaryFormatter replacement.
+2. eShopLegacy.Utilities: SDK-style, retarget, replace System.Web uses.
 3. eShopLegacyMVC: web host port (decisions above); the largest wave.
 4. eShopLegacyMVC.Test: SDK-style, MSTest upgrade, retarget after the MVC host.

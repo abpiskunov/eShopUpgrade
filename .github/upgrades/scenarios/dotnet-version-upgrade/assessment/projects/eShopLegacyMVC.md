@@ -11,9 +11,9 @@
 - **Dependencies**: 2
 - **Dependants**: 1
 - **Number of Files**: 154
-- **Number of Files with Incidents**: 9
+- **Number of Files with Incidents**: 31
 - **Lines of Code**: 2853
-- **Estimated LOC to modify**: 0+ (at least 0.0% of the project)
+- **Estimated LOC to modify**: 463+ (at least 16.2% of the project)
 
 ## Related Projects
 
@@ -30,11 +30,11 @@
 
 | Category | Count | Impact |
 | :--- | :---: | :--- |
-| 🔴 Binary Incompatible | 0 | High - Require code changes |
-| 🟡 Source Incompatible | 0 | Medium - Needs re-compilation and potential conflicting API error fixing |
-| 🔵 Behavioral change | 0 | Low - Behavioral changes that may require testing at runtime |
-| ✅ Compatible | 441 |  |
-| ***Total APIs Analyzed*** | ***441*** |  |
+| 🔴 Binary Incompatible | 384 | High - Require code changes |
+| 🟡 Source Incompatible | 77 | Medium - Needs re-compilation and potential conflicting API error fixing |
+| 🔵 Behavioral change | 2 | Low - Behavioral changes that may require testing at runtime |
+| ✅ Compatible | 1736 |  |
+| ***Total APIs Analyzed*** | ***2199*** |  |
 
 ## NuGet Package Issues
 
@@ -103,4 +103,12 @@ Every project affected by these packages, and the versions the repository settle
 | Binding redirect forces version downgrade | 🟡 Potential | Binding redirect for System.Buffers targets 4.0.3.0 but package provides 4.5.1 | A binding redirect's newVersion is lower than the version provided by the NuGet package. This forced downgrade usually causes a load failure at runtime because the expected assembly version is not available. |
 | Binding redirect forces version downgrade | 🟡 Potential | Binding redirect for System.Diagnostics.DiagnosticSource targets 4.0.5.0 but package provides 4.7.1 | A binding redirect's newVersion is lower than the version provided by the NuGet package. This forced downgrade usually causes a load failure at runtime because the expected assembly version is not available. |
 | Binding redirect forces version downgrade | 🟡 Potential | Binding redirect for System.Memory targets 4.0.1.1 but package provides 4.5.4 | A binding redirect's newVersion is lower than the version provided by the NuGet package. This forced downgrade usually causes a load failure at runtime because the expected assembly version is not available. |
+
+## Project Technologies and Features
+
+| Technology | Issues | Percentage | Migration Path |
+| :--- | :---: | :---: | :--- |
+| MSMQ & Message Queuing | 11 | 2.4% | Microsoft Message Queue (MSMQ) APIs for Windows-based message queuing that are not supported in .NET Core/.NET. MSMQ is a Windows-specific technology. Migrate to RabbitMQ, Azure Service Bus, or other modern message queues. |
+| Legacy Configuration System | 18 | 3.9% | Legacy XML-based configuration system (app.config/web.config) that has been replaced by a more flexible configuration model in .NET Core. The old system was rigid and XML-based. Migrate to Microsoft.Extensions.Configuration with JSON/environment variables; use System.Configuration.ConfigurationManager NuGet package as interim bridge if needed. |
+| ASP.NET Framework (System.Web) | 385 | 83.2% | Legacy ASP.NET Framework APIs for web applications (System.Web.*) that don't exist in ASP.NET Core due to architectural differences. ASP.NET Core represents a complete redesign of the web framework. Migrate to ASP.NET Core equivalents or consider System.Web.Adapters package for compatibility. |
 
