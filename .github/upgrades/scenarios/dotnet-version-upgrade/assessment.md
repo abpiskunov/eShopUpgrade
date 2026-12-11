@@ -41,9 +41,10 @@ Detailed findings live alongside this file in `assessment/`. This page is the in
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
 | [eShopLegacy.Common\eShopLegacy.Common.csproj](assessment/projects/eShopLegacy.Common.md) | net461 | 🟢 Low | 🧪 Recommended | 1 | 3 | 1 | 3+ | ClassicClassLibrary, Sdk Style = False |
 | [eShopLegacy.Utilities\eShopLegacy.Utilities.csproj](assessment/projects/eShopLegacy.Utilities.md) | net461 | 🟢 Low | 🧪 Recommended | 0 | 6 | 1 | 6+ | ClassicClassLibrary, Sdk Style = False |
-| [eShopLegacyMVC.Test\eShopLegacyMVC.Test.csproj](assessment/projects/eShopLegacyMVC.Test.md) | net472 | 🟢 Low | — | 6 | 0 | 3 |  | ClassicClassLibrary, Sdk Style = False |
-| [eShopLegacyMVC\eShopLegacyMVC.csproj](assessment/projects/eShopLegacyMVC.md) | net472 | 🔴 High | 🧪 Recommended | 47 | 0 | 9 |  | Wap, Sdk Style = False |
+| [eShopLegacyMVC.Test\eShopLegacyMVC.Test.csproj](assessment/projects/eShopLegacyMVC.Test.md) | net472 | 🟢 Low | — | 6 | 0 (partial) | 3 |  | ClassicClassLibrary, Sdk Style = False |
+| [eShopLegacyMVC\eShopLegacyMVC.csproj](assessment/projects/eShopLegacyMVC.md) | net472 | 🔴 High | 🧪 Recommended | 47 | 0 (partial) | 9 |  | Wap, Sdk Style = False |
 
+> **Partial analysis:** code analysis could not compile eShopLegacyMVC and eShopLegacyMVC.Test, so their source/API findings are incomplete. "0" API issues for them means none were detected, not none exist. The web app certainly has System.Web gaps (for example `HttpRequest.RawUrl` in `Global.asax.cs`). Package, project-format and binding findings are complete. Re-scan after SDK-style conversion. API totals below cover Common and Utilities only.
 🧪 **Test Coverage** — projects risky enough to add behavior-locking tests before upgrading, to catch regressions the upgrade may introduce. Requires the **dotnet-test** plugin.
 
 ### Package Compatibility
@@ -94,7 +95,7 @@ Detailed findings live alongside this file in `assessment/`. This page is the in
 | P:System.Web.HttpRequest.UserAgent | 1 | 11.1% | Source Incompatible |
 | T:System.Web.HttpRequest | 1 | 11.1% | Source Incompatible |
 
-The table above is the top 10. See [the complete list](assessment/api-issues/most-frequent-api-issues.md) for every affected API.
+The table above is the top 10. See [the complete list](assessment/api-issues/most-frequent-api-issues.md) for every API detected. It is not exhaustive: eShopLegacyMVC and eShopLegacyMVC.Test were not code-analyzed (see the partial-analysis note above).
 
 ## Detailed Reports
 

@@ -2,6 +2,8 @@
 
 [← Back to the assessment index](../../assessment.md)
 
+> Detected findings only, not exhaustive: eShopLegacyMVC and eShopLegacyMVC.Test could not be code-analyzed, so their System.Web and other API gaps are missing here.
+
 | API | Count | Percentage | Category |
 | :--- | :---: | :---: | :--- |
 | T:System.Runtime.Serialization.Formatters.Binary.BinaryFormatter | 2 | 22.2% | Source Incompatible |

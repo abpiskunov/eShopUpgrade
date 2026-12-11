@@ -24,6 +24,8 @@
 
 ## API Compatibility
 
+> **Partial:** code analysis could not compile this project; the counts below are incomplete, and 0 means none detected.
+
 | Category | Count | Impact |
 | :--- | :---: | :--- |
 | 🔴 Binary Incompatible | 0 | High - Require code changes |
