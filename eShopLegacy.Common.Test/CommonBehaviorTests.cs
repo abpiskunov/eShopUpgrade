@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
+#if NETFRAMEWORK
 using System.Web;
 using System.Web.Hosting;
+#endif
 using eShopLegacy.Models;
 using eShopLegacy.Utilities;
 using eShopLegacyMVC.Models;
@@ -149,13 +151,62 @@ namespace eShopLegacy.Common.Test
             var s = new Serializing();
             using (var stream = s.SerializeBinary(new Payload { Name = "n", Value = 4 }))
             {
-                var result = (Payload)s.DeserializeBinary(stream);
+                var result = s.Deserialize<Payload>(stream);
                 Assert.AreEqual("n", result.Name);
+                Assert.AreEqual(4, result.Value);
+            }
+        }
+
+        [TestMethod]
+        public void SerializedStream_IsAtPositionZeroAndNotEmpty()
+        {
+            var s = new Serializing();
+            using (var stream = s.SerializeBinary(new Payload { Name = "n", Value = 4 }))
+            {
+                Assert.AreEqual(0L, stream.Position);
+                Assert.IsTrue(stream.Length > 0);
+            }
+        }
+
+        [TestMethod]
+        public void BrandListPayload_RoundTrips()
+        {
+            var s = new Serializing();
+            var brands = new List<BrandLike>
+            {
+                new BrandLike { Id = 1, Brand = "Acme" },
+                new BrandLike { Id = 2, Brand = "Contoso" },
+            };
+            using (var stream = s.SerializeBinary(brands))
+            {
+                var result = s.Deserialize<List<BrandLike>>(stream);
+                Assert.AreEqual(2, result.Count);
+                Assert.AreEqual(2, result[1].Id);
+                Assert.AreEqual("Contoso", result[1].Brand);
+            }
+        }
+
+        [TestMethod]
+        public void DeserializeBinary_RewindsStreamFirst()
+        {
+            var s = new Serializing();
+            using (var stream = s.SerializeBinary(new Payload { Name = "n", Value = 4 }))
+            {
+                stream.Seek(0, System.IO.SeekOrigin.End);
+                var result = s.Deserialize<Payload>(stream);
                 Assert.AreEqual(4, result.Value);
             }
         }
     }
 
+    [Serializable]
+    public class BrandLike
+    {
+        public int Id { get; set; }
+        public string Brand { get; set; }
+    }
+
+#if NETFRAMEWORK
     [TestClass]
     public class WebHelperBehaviorTests
     {
@@ -186,5 +237,7 @@ namespace eShopLegacy.Common.Test
                 HttpContext.Current = previous;
             }
         }
-    }
+        }
+#endif
 }
+
