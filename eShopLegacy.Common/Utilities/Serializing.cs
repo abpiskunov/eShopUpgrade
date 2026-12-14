@@ -1,4 +1,5 @@
-﻿using System.IO;
+#if NETFRAMEWORK
+using System.IO;
 using System.Runtime.Serialization.Formatters.Binary;
 
 namespace eShopLegacy.Utilities
@@ -22,3 +23,4 @@ namespace eShopLegacy.Utilities
         }
     }
 }
+#endif
