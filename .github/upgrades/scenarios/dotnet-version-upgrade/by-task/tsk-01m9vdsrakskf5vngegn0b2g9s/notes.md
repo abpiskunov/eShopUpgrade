@@ -8,8 +8,7 @@ old-style `eShopLegacyMVC` and `eShopLegacyMVC.Test` still build via ProjectRefe
 
 ## Packages
 - EntityFramework 6.0.0 -> 6.5.1 (supports net10.0 and net472).
-- `System.Text.Json` 10.0.16 added for the net472 leg only. 10.0.0-10.0.15 are flagged
-  (GHSA-jhxf-6qff-p2jg, GHSA-mr7c-36pq-2g89), so 10.0.16 is the minimum.
+- No System.Text.Json package: the net472 leg uses in-framework `System.Web.Extensions` (see Serializing).
 - `dotnet list package --vulnerable --include-transitive` reports none for Common, Utilities and Common.Test.
 
 ## Serializing
