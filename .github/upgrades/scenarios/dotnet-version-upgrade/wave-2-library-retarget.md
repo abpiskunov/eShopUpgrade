@@ -3,10 +3,10 @@
 ## Changes
 - `eShopLegacy.Common` and `eShopLegacy.Utilities`: `<TargetFrameworks>net461;net10.0</TargetFrameworks>`.
   .NET Framework `<Reference>` items are now conditioned on `'$(TargetFramework)' == 'net461'`.
-- EntityFramework: 6.0.0 -> **6.5.1** in Common. Forced alignment (version only) in
+- EntityFramework: 6.0.0 -> **6.5.2** in Common. Forced alignment (version only) in
   `eShopLegacyMVC.csproj` and `eShopLegacyMVC.Test.csproj` (both were 6.2.0). No other change to MVC/Test; no config changes were needed.
 
-## EF 6.5.1 assets
+## EF 6.5.2 assets
 - net461 consumers use `lib/net45` (System.Data.SqlClient provider).
 - net10.0 uses `lib/netstandard2.1`. On .NET the SQL Server provider is Microsoft.Data.SqlClient
   (via Microsoft.EntityFramework.SqlServer, which wave 3 must adopt when the host moves).
