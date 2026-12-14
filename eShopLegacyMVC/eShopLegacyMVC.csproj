@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Library</OutputType>
     <TypeScriptToolsVersion>4.4</TypeScriptToolsVersion>
@@ -88,7 +88,7 @@
     <Content Include="Pics\8.png" />
     <Content Include="Pics\9.png" />
     <Content Include="Pics\dummy.png" />
-    <Content Update="ApplicationInsights.config">
+    <Content Include="ApplicationInsights.config">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <SubType>Designer</SubType>
     </Content>
@@ -144,15 +144,17 @@
     <Content Include="Scripts\umd\popper-utils.min.js" />
     <Content Include="Scripts\umd\popper.js" />
     <Content Include="Scripts\umd\popper.min.js" />
-    <Content Update="Web.config">
+    <Content Include="Web.config">
       <SubType>Designer</SubType>
     </Content>
-    <Content Update="Web.Debug.config">
+    <Content Include="Web.Debug.config">
       <DependentUpon>Web.config</DependentUpon>
     </Content>
-    <Content Update="Web.Release.config">
+    <Content Include="Web.Release.config">
       <DependentUpon>Web.config</DependentUpon>
     </Content>
+    <Content Include="Views\Web.config" />
+    <Content Include="Views\**\*.cshtml" />
     <Content Include="Setup\CatalogBrands.csv" />
     <Content Include="Setup\CatalogItems.csv" />
     <Content Include="Setup\CatalogTypes.csv" />
@@ -242,4 +244,10 @@
     <PackageReference Include="System.Threading.Tasks.Extensions" Version="4.5.2" />
     <PackageReference Include="WebGrease" Version="1.6.0" />
   </ItemGroup>
+  <Target Name="CopyRoslynCompilerFilesCore" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(MSBuildRuntimeType)' == 'Core'">
+    <ItemGroup>
+      <RoslynCompilerFilesCore Include="$(NuGetPackageRoot)\microsoft.codedom.providers.dotnetcompilerplatform\2.0.1\tools\RoslynLatest\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(RoslynCompilerFilesCore)" DestinationFolder="$(OutputPath)roslyn" SkipUnchangedFiles="true" />
+  </Target>
 </Project>
