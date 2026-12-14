@@ -14,7 +14,7 @@ old-style `eShopLegacyMVC` and `eShopLegacyMVC.Test` still build via ProjectRefe
 
 ## Serializing
 BinaryFormatter is removed. `Serializing.SerializeBinary(object)` keeps its name and signature
-(returns a MemoryStream at position 0) but now emits UTF-8 JSON. `DeserializeBinary(Stream): object`
+(returns a MemoryStream at position 0) but now emits UTF-8 JSON. net10.0 uses System.Text.Json. The temporary net472 leg uses `JavaScriptSerializer` (System.Web.Extensions) because System.Text.Json needs binding redirects (System.Threading.Tasks.Extensions 4.2.4.0 vs the 4.2.0.0 the legacy MVC selects) that the unchanged MVC host lacks, which threw FileLoadException in `FilesController.Get()`. Both emit the same `{"Id":..,"Brand":..}` shape. W3 drops the net472 leg and with it JavaScriptSerializer. `DeserializeBinary(Stream): object`
 is replaced by `Deserialize<T>(Stream)` (it rewinds first); nothing in MVC called it.
 
 ### api/files wire-format change
