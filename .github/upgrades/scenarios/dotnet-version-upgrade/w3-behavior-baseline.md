@@ -12,32 +12,34 @@ Registration order: `MapMvcAttributeRoutes()`, ignore `{resource}.axd/{*pathInfo
 |---|---|---|---|
 | Conventional `Default` | `{controller}/{action}/{id}` defaults `Catalog/Index`, `id` optional | per action | see below |
 | Attribute `GetPicRouteTemplate` | `items/{catalogItemId:int}/pic` | GET | PicController.Index: 200 image file (mime from extension: png, gif, jpg/jpeg, bmp, tiff, wmf, jp2, svg, else `application/octet-stream`); 400 if id <= 0; 404 if item missing |
-| Attribute | `api` | GET | `Api.CatalogController2.Index`: 200 JSON `{"Message":"Hello World!"}` (an MVC controller, not Web API) |
+| Attribute | `api` | `[HttpGet]` | `Api.CatalogController2.Index` (an MVC controller, not Web API) returns `Json(new { Message = "Hello World!" })` with MVC 5's default `JsonRequestBehavior.DenyGet`. A real GET therefore throws `InvalidOperationException` (HTTP 500 via `HandleError`/yellow screen); it does not return 200 JSON. The action result's `Data` is `{ Message = "Hello World!" }`, which is all the unit test can assert. The port must not silently change this without a PR note |
+
+Verb column legend: "GET (intended)" means the action has no verb attribute, so MVC 5 accepts any verb (GET, POST, ...) for it; the verb is what the views use, not what is enforced. "POST (enforced)" means `[HttpPost]` is present. Status outcomes: view = 200, `RedirectToAction` = 302, `HttpStatusCodeResult(BadRequest)` = 400, `HttpNotFound()` = 404.
 
 Conventional actions (all `{controller}/{action}/{id?}`):
 
 | Controller | Action | Verb | Notes / status |
 |---|---|---|---|
-| Catalog | Index(pageSize=10, pageIndex=0) | GET | 200 view with `PaginatedItemsViewModel<CatalogItem>`; PictureUri set to absolute pic route URL |
-| Catalog | Details(int? id) | GET | 400 if id null; 404 if not found; else 200 view with CatalogItem (PictureUri set) |
-| Catalog | Create() | GET | 200 view, ViewBag.CatalogBrandId (Id/Brand) and ViewBag.CatalogTypeId (Id/Type) SelectLists |
-| Catalog | Create(item) | POST, antiforgery | `Bind(Include=Id,Name,Description,Price,PictureFileName,CatalogTypeId,CatalogBrandId,AvailableStock,RestockThreshold,MaxStockThreshold,OnReorder)`; valid: CreateCatalogItem, send MSMQ message (`NewItemQueuePath`, XmlMessageFormatter, label "New catalog item", unconditional, even with mock data), redirect Index; invalid: 200 view with lists |
-| Catalog | Edit(int? id) | GET | 400 / 404 / 200 view with SelectLists preselected |
-| Catalog | Edit(item) | POST, antiforgery | `Bind(Exclude=PictureUri,CatalogType,CatalogBrand)`; valid: UpdateCatalogItem, redirect Index; invalid: 200 view with lists |
-| Catalog | Delete(int? id) | GET | 400 / 404 / 200 view |
-| Catalog | DeleteConfirmed(int id) (`ActionName("Delete")`) | POST, antiforgery | RemoveCatalogItem, redirect Index |
-| Documents | Index | GET | 200 view of file names from FileService |
-| Documents | Download(filename) | GET | `OutputCache(VaryByParam=filename, Duration=int.MaxValue)`; 200 file with `MimeMapping`, download name = filename |
-| Documents | Upload | GET | 200 view |
-| Documents | UploadDocument | POST | saves `Request.Files` via FileService, redirect Index |
-| AspNetSession | Index | GET | 200 view, model = `Session["DemoItem"]` |
-| AspNetSession | Index(SessionDemoModel) | POST, antiforgery | stores model in `Session["DemoItem"]`, 200 view with model |
-| UserInfo | Index | GET | `[Authorize]` (redirect to `/Account/Login` when anonymous) |
-| Account | Login(returnUrl) | GET, AllowAnonymous | controller is `[Authorize]` |
-| Account | Login(model, returnUrl) | POST, AllowAnonymous, antiforgery | |
-| Account | Register | GET, AllowAnonymous | |
-| Account | Register(model) | POST, AllowAnonymous, antiforgery | |
-| Account | LogOff | POST, antiforgery | |
+| Catalog | Index(pageSize=10, pageIndex=0) | GET (intended) | 200 view with `PaginatedItemsViewModel<CatalogItem>`; PictureUri set to absolute pic route URL |
+| Catalog | Details(int? id) | GET (intended) | 400 if id null; 404 if not found; else 200 view with CatalogItem (PictureUri set) |
+| Catalog | Create() | GET (intended) | 200 view, ViewBag.CatalogBrandId (Id/Brand) and ViewBag.CatalogTypeId (Id/Type) SelectLists |
+| Catalog | Create(item) | POST (enforced), antiforgery | `Bind(Include=Id,Name,Description,Price,PictureFileName,CatalogTypeId,CatalogBrandId,AvailableStock,RestockThreshold,MaxStockThreshold,OnReorder)`; valid: CreateCatalogItem, send MSMQ message (`NewItemQueuePath`, XmlMessageFormatter, label "New catalog item", unconditional, even with mock data), 302 to Index; invalid: 200 view with lists |
+| Catalog | Edit(int? id) | GET (intended) | 400 / 404 / 200 view with SelectLists preselected |
+| Catalog | Edit(item) | POST (enforced), antiforgery | `Bind(Exclude=PictureUri,CatalogType,CatalogBrand)`; valid: UpdateCatalogItem, 302 to Index; invalid: 200 view with lists |
+| Catalog | Delete(int? id) | GET (intended) | 400 / 404 / 200 view |
+| Catalog | DeleteConfirmed(int id) (`ActionName("Delete")`) | POST (enforced), antiforgery | RemoveCatalogItem, 302 to Index |
+| Documents | Index | GET (intended) | 200 view of file names from FileService |
+| Documents | Download(filename) | GET (intended) | `OutputCache(VaryByParam=filename, Duration=int.MaxValue)`; 200 file with `MimeMapping`, download name = filename |
+| Documents | Upload | GET (intended) | 200 view. Because `UploadDocument` has a different action name, a POST to `Documents/Upload` also selects this action and returns the same view (verified with MVC action selection) |
+| Documents | UploadDocument | POST (enforced) | saves `Request.Files` via FileService, 302 to Index |
+| AspNetSession | Index | GET (intended) | 200 view, model = `Session["DemoItem"]` |
+| AspNetSession | Index(SessionDemoModel) | POST (enforced), antiforgery | stores model in `Session["DemoItem"]`, 200 view with model |
+| UserInfo | Index | GET (intended) | `[Authorize]`: anonymous requests get 302 to `/Account/Login?ReturnUrl=...` (OWIN cookie `LoginPath`); authenticated 200 view |
+| Account | Login(returnUrl) | GET (intended), AllowAnonymous | 200 view; ViewBag.ReturnUrl = returnUrl. Controller is `[Authorize]` |
+| Account | Login(model, returnUrl) | POST (enforced), AllowAnonymous, antiforgery | invalid model: 200 view; Success: 302 to `returnUrl` if local, else to Catalog Index (`RedirectToLocal`); LockedOut: 200 view `Lockout`; Failure: 200 view with model error "Invalid login attempt." |
+| Account | Register | GET (intended), AllowAnonymous | 200 view |
+| Account | Register(model) | POST (enforced), AllowAnonymous, antiforgery | created: signs in (non-persistent), 302 to Catalog/Index; invalid model or Identity errors: 200 view with errors |
+| Account | LogOff | POST (enforced), antiforgery | signs out application cookie, 302 to Catalog/Index |
 
 Global filter: `HandleErrorAttribute`. Cookie auth: `LoginPath=/Account/Login`, application cookie type.
 

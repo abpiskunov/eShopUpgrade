@@ -37,6 +37,8 @@ namespace eShopLegacyMVC.Test.Controllers
             Assert.IsNotNull(result);
             var message = result.Data.GetType().GetProperty("Message").GetValue(result.Data);
             Assert.AreEqual("Hello World!", message);
+            // Default MVC 5 behavior: a GET to this action throws when the result executes.
+            Assert.AreEqual(JsonRequestBehavior.DenyGet, result.JsonRequestBehavior);
         }
 
         [TestMethod]
