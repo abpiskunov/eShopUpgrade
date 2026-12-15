@@ -1,7 +1,7 @@
 ﻿using eShopLegacyMVC.Models;
 using Newtonsoft.Json;
 using System;
-using System.Net;
+using System.Net.Http;
 using System.Text;
 
 namespace eShopLegacyMVC.Services
@@ -26,9 +26,9 @@ namespace eShopLegacyMVC.Services
 
         private int? GetTemperature(int zipCode, bool celsius)
         {
-            using (var client = new WebClient())
+            using (var client = new HttpClient())
             {
-                var data = client.DownloadData(string.Format(RequestFormatString, _apiKey, zipCode));
+                var data = client.GetByteArrayAsync(string.Format(RequestFormatString, _apiKey, zipCode)).GetAwaiter().GetResult();
 
                 if (data != null && data.Length > 0)
                 {

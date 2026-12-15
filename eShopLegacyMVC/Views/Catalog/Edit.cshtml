@@ -9,7 +9,6 @@
 
 @using (Html.BeginForm())
 {
-    @Html.AntiForgeryToken()
     <div class="container">
         <div class="row">
             <img class="col-md-6 esh-picture" src="@Model.PictureUri" />
@@ -101,5 +100,5 @@
 }
 
 @section Scripts {
-    @Scripts.Render("~/bundles/jqueryval")
+    <partial name="_ValidationScriptsPartial" />
 }
