@@ -1,17 +1,36 @@
+using System;
 using System.Data.Entity;
 using System.IO;
 using System.Net;
 
 namespace eShopLegacyMVC.Models
 {
-    // STUB:package Microsoft.AspNet.Identity | types: ApplicationUser, ApplicationDbContext | task: tsk_01M9W7CBX69W6E3Z3N7ESGX7XB
+    // Maps the ASP.NET Identity v2 AspNetUsers table as is: no Core-only columns are required.
     public class ApplicationUser
     {
-        public string Id { get; set; }
+        public string Id { get; set; } = Guid.NewGuid().ToString();
 
         public string UserName { get; set; }
 
         public string Email { get; set; }
+
+        public bool EmailConfirmed { get; set; }
+
+        public string PasswordHash { get; set; }
+
+        public string SecurityStamp { get; set; }
+
+        public string PhoneNumber { get; set; }
+
+        public bool PhoneNumberConfirmed { get; set; }
+
+        public bool TwoFactorEnabled { get; set; }
+
+        public DateTime? LockoutEndDateUtc { get; set; }
+
+        public bool LockoutEnabled { get; set; }
+
+        public int AccessFailedCount { get; set; }
 
         private int? _zipCode = null; 
 
@@ -39,12 +58,29 @@ namespace eShopLegacyMVC.Models
         }
     }
 
-    // STUB:package Microsoft.AspNet.Identity.EntityFramework | types: IdentityDbContext<ApplicationUser> | task: tsk_01M9W7CBX69W6E3Z3N7ESGX7XB
+    // EF6 context over the existing Identity v2 user table. It never creates or migrates the schema.
     public class ApplicationDbContext : DbContext
     {
+        static ApplicationDbContext()
+        {
+            Database.SetInitializer<ApplicationDbContext>(null);
+        }
+
         public ApplicationDbContext(string connectionString)
             : base(connectionString)
         {
+        }
+
+        public DbSet<ApplicationUser> Users { get; set; }
+
+        protected override void OnModelCreating(DbModelBuilder modelBuilder)
+        {
+            var user = modelBuilder.Entity<ApplicationUser>().ToTable("AspNetUsers");
+            user.HasKey(u => u.Id);
+            user.Property(u => u.Id).HasMaxLength(128);
+            user.Property(u => u.UserName).IsRequired().HasMaxLength(256);
+            user.Property(u => u.Email).HasMaxLength(256);
+            user.Ignore(u => u.ZipCode);
         }
     }
 }
