@@ -14,7 +14,7 @@ Wave 2 is closed. eShopLegacyMVC has no OWIN, `Microsoft.AspNet.*`, `System.Web`
 The original app let EF6 create the Identity 2 database (`IdentityDBContext` connection, LocalDB) on first use. The EF Core model in `Models/IdentityModels.cs` is mapped onto the existing Identity 2 tables, so a database created by the legacy app works unchanged:
 - `LockoutEnd` maps to `LockoutEndDateUtc` (`datetime`, UTC) through a value converter.
 - `NormalizedUserName`, `NormalizedEmail`, `NormalizedName` and `ConcurrencyStamp` are not mapped (Identity 2 has no such columns). `ApplicationUserStore` and `ApplicationRoleStore` look up by `UserName`, `Email` and `Name`; SQL Server's case-insensitive collation preserves the old matching.
-- `ProviderDisplayName` is not mapped; the token and passkey entities are ignored (Identity 2 has no such tables and the app uses neither).
+- `ProviderDisplayName` is not mapped; the token, passkey and role-claim entities are ignored (Identity 2 has no such tables and the app uses none). `ApplicationRoleStore.GetClaimsAsync` returns no claims, so sign-in works for accounts that have role memberships (`AspNetUserRoles`), which were tested.
 - `EnsureCreated()` at startup creates the same Identity 2-shaped tables only when the database has none. It never alters an existing database.
 Password hashes: Core's `PasswordHasher` verifies Identity V2 hashes; this was tested with a V2 hash in a legacy-shaped database (see the smoke runs below). Limits: external logins and roles are mapped but untested; two-factor, phone and password-reset token flows need the missing token table and are not supported (they were never used).
 

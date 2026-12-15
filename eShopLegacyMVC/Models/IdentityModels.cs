@@ -64,9 +64,8 @@ namespace eShopLegacyMVC.Models
                 b.Property(r => r.RoleId).HasMaxLength(128);
             });
             builder.Entity<IdentityUserClaim<string>>(b => b.Property(c => c.UserId).HasMaxLength(128));
-            builder.Entity<IdentityRoleClaim<string>>(b => b.Property(c => c.RoleId).HasMaxLength(128));
-
-            // Identity 2 has no token or passkey tables and the app uses neither.
+            // Identity 2 has no token, passkey or role-claim tables and the app uses none of them.
+            builder.Ignore<IdentityRoleClaim<string>>();
             builder.Ignore<IdentityUserToken<string>>();
             builder.Ignore<IdentityUserPasskey<string>>();
         }
@@ -105,6 +104,12 @@ namespace eShopLegacyMVC.Models
         {
             cancellationToken.ThrowIfCancellationRequested();
             return Roles.FirstOrDefaultAsync(r => r.Name == normalizedName, cancellationToken);
+        }
+
+        // Identity 2 has no role-claims table, so roles carry no claims.
+        public override Task<IList<System.Security.Claims.Claim>> GetClaimsAsync(IdentityRole role, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<IList<System.Security.Claims.Claim>>(new List<System.Security.Claims.Claim>());
         }
     }
 }
