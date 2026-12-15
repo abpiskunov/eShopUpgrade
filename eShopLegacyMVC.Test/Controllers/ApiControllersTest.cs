@@ -29,7 +29,7 @@ namespace eShopLegacyMVC.Test.Controllers
         [TestMethod]
         public void ApiCatalog_Index_ReturnsHelloWorldJson()
         {
-            var result = new CatalogController2().Index() as JsonResult;
+            var result = new CatalogController2().Index() as DenyGetJsonResult;
 
             Assert.IsNotNull(result);
             var message = result.Value.GetType().GetProperty("Message").GetValue(result.Value);

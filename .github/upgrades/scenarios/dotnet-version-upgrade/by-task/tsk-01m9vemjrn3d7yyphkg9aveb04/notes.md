@@ -6,7 +6,7 @@ Common, Utilities and Common.Test were not edited and stay `net10.0;net472`.
 ## Intentional behavior changes
 - **GET api/files** keeps its route and data but returns `application/json` (was binary-serialized).
 - **Mock-mode MSMQ no-op**: with `UseMockData=true`, `INewItemQueue` is a logging no-op. Before, the send happened even in mock mode. Without mock mode, `MsmqNewItemQueue` (MSMQ.Messaging 1.0.4) sends with `XmlMessageFormatter(typeof(CatalogItem))` and label "New catalog item". Send failures still surface.
-- **Api CatalogController2 GET** now returns 200 `{"Message":"Hello World!"}`. The old app threw a 500 under `DenyGet`.
+- **Api CatalogController2 GET** keeps the original behavior: GET `/api` throws and returns HTTP 500 (MVC 5 `DenyGet`), via `DenyGetJsonResult`. It is locked by an HTTP-level test.
 - **Password hashes**: existing v2 hashes verify and are rehashed to v3 on login.
 - **FileService token**: the LogonUser token is now disposed (it leaked before).
 

@@ -8,7 +8,7 @@ namespace eShopLegacyMVC.Controllers.Api
         [HttpGet]
         public IActionResult Index()
         {
-            return Json(new { Message = "Hello World!" });
+            return new DenyGetJsonResult(new { Message = "Hello World!" });
         }
     }
 }
