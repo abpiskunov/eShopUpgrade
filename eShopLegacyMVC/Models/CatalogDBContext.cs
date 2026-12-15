@@ -1,12 +1,17 @@
 ﻿using System.ComponentModel.DataAnnotations.Schema;
 using System.Data.Entity;
 using System.Data.Entity.ModelConfiguration;
+using Microsoft.Extensions.Configuration;
 
 namespace eShopLegacyMVC.Models
 {
     public class CatalogDBContext : DbContext
     {
-        public CatalogDBContext() : base("name=CatalogDBContext")
+        public CatalogDBContext(string connectionString) : base(connectionString)
+        {
+        }
+
+        public CatalogDBContext(IConfiguration configuration) : this(configuration.GetConnectionString("CatalogDBContext"))
         {
         }
 

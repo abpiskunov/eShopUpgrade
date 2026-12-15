@@ -1,21 +1,17 @@
-﻿using Microsoft.AspNet.Identity;
-using Microsoft.AspNet.Identity.EntityFramework;
+using System.Data.Entity;
 using System.IO;
 using System.Net;
-using System.Security.Claims;
-using System.Threading.Tasks;
 
 namespace eShopLegacyMVC.Models
 {
-    public class ApplicationUser : IdentityUser
+    // STUB:package Microsoft.AspNet.Identity | types: ApplicationUser, ApplicationDbContext | task: tsk_01M9W7CBX69W6E3Z3N7ESGX7XB
+    public class ApplicationUser
     {
-        public async Task<ClaimsIdentity> GenerateUserIdentityAsync(UserManager<ApplicationUser> manager)
-        {
-            // Note the authenticationType must match the one defined in CookieAuthenticationOptions.AuthenticationType
-            var userIdentity = await manager.CreateIdentityAsync(this, DefaultAuthenticationTypes.ApplicationCookie);
-            // Add custom user claims here
-            return userIdentity;
-        }
+        public string Id { get; set; }
+
+        public string UserName { get; set; }
+
+        public string Email { get; set; }
 
         private int? _zipCode = null; 
 
@@ -43,16 +39,12 @@ namespace eShopLegacyMVC.Models
         }
     }
 
-    public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
+    // STUB:package Microsoft.AspNet.Identity.EntityFramework | types: IdentityDbContext<ApplicationUser> | task: tsk_01M9W7CBX69W6E3Z3N7ESGX7XB
+    public class ApplicationDbContext : DbContext
     {
-        public ApplicationDbContext()
-            : base("IdentityDBContext", throwIfV1Schema: false)
+        public ApplicationDbContext(string connectionString)
+            : base(connectionString)
         {
-        }
-
-        public static ApplicationDbContext Create()
-        {
-            return new ApplicationDbContext();
         }
     }
 }
