@@ -1,6 +1,10 @@
 ﻿using System.IO;
 using System.Runtime.Serialization.Formatters.Binary;
 
+// BinaryFormatter is kept via System.Runtime.Serialization.Formatters per the
+// user decision "binaryformatter-replacement"; the entry app must set
+// EnableUnsafeBinaryFormatterSerialization=true.
+#pragma warning disable SYSLIB0011, SYSLIB0050
 namespace eShopLegacy.Utilities
 {
     public class Serializing
@@ -18,7 +22,7 @@ namespace eShopLegacy.Utilities
         {
             var binaryFormatter = new BinaryFormatter();
             stream.Seek(0, SeekOrigin.Begin);
-            return binaryFormatter.UnsafeDeserialize(stream, null);
+            return binaryFormatter.Deserialize(stream);
         }
     }
 }
