@@ -9,24 +9,6 @@
     <EnableUnsafeBinaryFormatterSerialization>true</EnableUnsafeBinaryFormatterSerialization>
   </PropertyGroup>
 
-  <!-- STUB:api OWIN Identity | replacement: ASP.NET Core Identity | task: tsk_01M9VYTH4TQBMX3Y9WYRTEKZS2 -->
-  <ItemGroup>
-    <Compile Remove="Controllers\AccountController.cs" />
-    <Compile Remove="App_Start\IdentityConfig.cs" />
-    <Compile Remove="App_Start\Startup.Auth.cs" />
-    <Compile Remove="Models\IdentityModels.cs" />
-    <Compile Remove="Models\AccountViewModels.cs" />
-    <Content Remove="Views\Account\**" />
-    <Content Remove="Views\Shared\Lockout.cshtml" />
-    <None Include="Controllers\AccountController.cs" />
-    <None Include="App_Start\IdentityConfig.cs" />
-    <None Include="App_Start\Startup.Auth.cs" />
-    <None Include="Models\IdentityModels.cs" />
-    <None Include="Models\AccountViewModels.cs" />
-    <None Include="Views\Account\**" />
-    <None Include="Views\Shared\Lockout.cshtml" />
-  </ItemGroup>
-
   <ItemGroup>
     <ProjectReference Include="..\eShopLegacy.Common\eShopLegacy.Common.csproj" />
     <ProjectReference Include="..\eShopLegacy.Utilities\eShopLegacy.Utilities.csproj" />
@@ -37,6 +19,8 @@
     <PackageReference Include="EntityFramework" Version="6.5.2" />
     <PackageReference Include="log4net" Version="3.6.0" />
     <PackageReference Include="Microsoft.ApplicationInsights.AspNetCore" Version="3.2.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
     <PackageReference Include="MSMQ.Messaging" Version="1.0.4" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>

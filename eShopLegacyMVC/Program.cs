@@ -8,7 +8,6 @@ using eShopLegacyMVC.Models.Infrastructure;
 using eShopLegacyMVC.Modules;
 using log4net;
 using log4net.Config;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
 using System.Data.Entity;
 
@@ -41,12 +40,11 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["ApplicationInsights:Connec
     builder.Services.AddApplicationInsightsTelemetry();
 }
 
-// STUB:api OWIN Identity | replacement: ASP.NET Core Identity | task: tsk_01M9VYTH4TQBMX3Y9WYRTEKZS2
-// Placeholder cookie authentication so [Authorize] challenges to /Account/Login; the Identity port replaces it.
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(options => options.LoginPath = "/Account/Login");
+builder.Services.AddEShopIdentity(builder.Configuration.GetConnectionString("IdentityDBContext"));
 
 var app = builder.Build();
+
+app.Services.EnsureIdentityDatabase(app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Identity"));
 
 WebHelper.Configure(app.Services.GetRequiredService<IHttpContextAccessor>());
 
