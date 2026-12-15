@@ -1,11 +1,12 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Configuration;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Security.Principal;
-using System.Web;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Win32.SafeHandles;
 
 namespace eShopLegacyMVC.Services
 {
@@ -16,75 +17,76 @@ namespace eShopLegacyMVC.Services
 
         private readonly FileServiceConfiguration configuration;
 
-        [DllImport("advapi32.dll", SetLastError = true)]
-        public static extern bool LogonUser(string lpszUsername, string lpszDomain, string lpszPassword, int dwLogonType, int dwLogonProvider, out IntPtr phToken);
+        [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool LogonUser(string lpszUsername, string lpszDomain, string lpszPassword, int dwLogonType, int dwLogonProvider, out SafeAccessTokenHandle phToken);
 
         public FileService(FileServiceConfiguration configuration)
         {
             this.configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         }
 
-        public static FileService Create() =>
-            new FileService(new FileServiceConfiguration
-            {
-                BasePath = ConfigurationManager.AppSettings["Files:BasePath"],
-                ServiceAccountUsername = ConfigurationManager.AppSettings["Files:ServiceAccountUsername"],
-                ServiceAccountDomain = ConfigurationManager.AppSettings["Files:ServiceAccountDomain"],
-                ServiceAccountPassword = ConfigurationManager.AppSettings["Files:ServiceAccountPassword"]
-            });
-
         public IEnumerable<string> ListFiles()
         {
-            var authToken = string.IsNullOrEmpty(configuration.ServiceAccountUsername)
-                ? WindowsIdentity.GetCurrent().Token
-                : GetAuthToken(configuration.ServiceAccountUsername, configuration.ServiceAccountDomain, configuration.ServiceAccountPassword);
-
-            using (var impersonationContext = WindowsIdentity.Impersonate(authToken))
-            {
-                return Directory.GetFiles(configuration.BasePath).Select(Path.GetFileName);
-            }
+            return RunImpersonated(() => Directory.GetFiles(configuration.BasePath).Select(Path.GetFileName));
         }
 
         public byte[] DownloadFile(string filename)
         {
-            var authToken = string.IsNullOrEmpty(configuration.ServiceAccountUsername)
-                ? WindowsIdentity.GetCurrent().Token
-                : GetAuthToken(configuration.ServiceAccountUsername, configuration.ServiceAccountDomain, configuration.ServiceAccountPassword);
-
-            using (var impersonationContext = WindowsIdentity.Impersonate(authToken))
+            return RunImpersonated(() =>
             {
                 var path = Path.Combine(configuration.BasePath, filename);
                 return File.ReadAllBytes(path);
-            }
+            });
         }
 
-        public void UploadFile(HttpFileCollectionBase files)
+        public void UploadFile(IFormFileCollection files)
         {
-            var authToken = string.IsNullOrEmpty(configuration.ServiceAccountUsername)
-                ? WindowsIdentity.GetCurrent().Token
-                : GetAuthToken(configuration.ServiceAccountUsername, configuration.ServiceAccountDomain, configuration.ServiceAccountPassword);
-
-            using (var impersonationContext = WindowsIdentity.Impersonate(authToken))
+            RunImpersonated(() =>
             {
-
-                for (var i = 0; i < files.Count; i++)
+                foreach (var file in files)
                 {
-                    var file = files[i];
                     var filename = Path.GetFileName(file.FileName);
                     var path = Path.Combine(configuration.BasePath, filename);
 
                     using (var fs = File.Create(path))
                     {
-                        // TODO - Switch to CopyToAsync when upgrading to .NET 8
-                        file.InputStream.CopyTo(fs);
+                        file.CopyTo(fs);
                     }
                 }
+
+                return true;
+            });
+        }
+
+        // Impersonation is Windows-only; other platforms access the share as the process identity.
+        private T RunImpersonated<T>(Func<T> action)
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                return action();
+            }
+
+            return RunImpersonatedWindows(action);
+        }
+
+        [SupportedOSPlatform("windows")]
+        private T RunImpersonatedWindows<T>(Func<T> action)
+        {
+            if (string.IsNullOrEmpty(configuration.ServiceAccountUsername))
+            {
+                return WindowsIdentity.RunImpersonated(WindowsIdentity.GetCurrent().AccessToken, action);
+            }
+
+            using (var authToken = GetAuthToken(configuration.ServiceAccountUsername, configuration.ServiceAccountDomain, configuration.ServiceAccountPassword))
+            {
+                return WindowsIdentity.RunImpersonated(authToken, action);
             }
         }
 
-        private IntPtr GetAuthToken(string username, string domain, string password)
+        [SupportedOSPlatform("windows")]
+        private SafeAccessTokenHandle GetAuthToken(string username, string domain, string password)
         {
-            if (!LogonUser(username, domain, password, LOGON32_LOGON_NEWCREDENTIALS, LOGON32_PROVIDER_DEFAULT, out IntPtr authToken))
+            if (!LogonUser(username, domain, password, LOGON32_LOGON_NEWCREDENTIALS, LOGON32_PROVIDER_DEFAULT, out SafeAccessTokenHandle authToken))
             {
                 throw new InvalidOperationException($"Unable to get auth token for service account {username} in domain {domain}");
             }
