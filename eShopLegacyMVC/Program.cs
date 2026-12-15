@@ -37,6 +37,7 @@ builder.Services
 
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession();
+builder.Services.AddResponseCaching();
 builder.Services.AddHttpContextAccessor();
 
 // No-op when no connection string is configured.
@@ -59,6 +60,7 @@ if (!useMockData)
 app.UseStaticFiles();
 app.UseRouting();
 app.UseSession();
+app.UseResponseCaching();
 app.UseAuthentication();
 app.UseAuthorization();
 
