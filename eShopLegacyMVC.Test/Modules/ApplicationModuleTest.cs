@@ -26,41 +26,47 @@ namespace eShopLegacyMVC.Test.Modules
         [TestMethod]
         public void UseMockDataTrue_RegistersCatalogServiceMockAsSingleInstance()
         {
-            using (var container = Build(true))
-            {
-                var registration = Registration<ICatalogService>(container);
+            using var container = Build(true);
+            var registration = Registration<ICatalogService>(container);
 
-                Assert.AreEqual(typeof(CatalogServiceMock), registration.Activator.LimitType);
-                Assert.AreEqual(InstanceSharing.Shared, registration.Sharing);
-                Assert.IsInstanceOfType(registration.Lifetime, typeof(RootScopeLifetime));
-                Assert.AreSame(container.Resolve<ICatalogService>(), container.Resolve<ICatalogService>());
-            }
+            Assert.AreEqual(typeof(CatalogServiceMock), registration.Activator.LimitType);
+            Assert.AreEqual(InstanceSharing.Shared, registration.Sharing);
+            Assert.IsInstanceOfType(registration.Lifetime, typeof(RootScopeLifetime));
+            Assert.AreSame(container.Resolve<ICatalogService>(), container.Resolve<ICatalogService>());
         }
 
         [TestMethod]
         public void UseMockDataFalse_RegistersCatalogServicePerLifetimeScope()
         {
-            using (var container = Build(false))
-            {
-                var registration = Registration<ICatalogService>(container);
+            using var container = Build(false);
+            var registration = Registration<ICatalogService>(container);
 
-                Assert.AreEqual(typeof(CatalogService), registration.Activator.LimitType);
-                Assert.AreEqual(InstanceSharing.Shared, registration.Sharing);
-                Assert.IsInstanceOfType(registration.Lifetime, typeof(CurrentScopeLifetime));
+            Assert.AreEqual(typeof(CatalogService), registration.Activator.LimitType);
+            Assert.AreEqual(InstanceSharing.Shared, registration.Sharing);
+            Assert.IsInstanceOfType(registration.Lifetime, typeof(CurrentScopeLifetime));
+        }
+
+        [TestMethod]
+        public void BothModes_RegisterInitializerPerScope_AndHiLoGeneratorAsSingleton()
+        {
+            foreach (var useMock in new[] { true, false })
+            {
+                using var container = Build(useMock);
+                Assert.IsInstanceOfType(Registration<CatalogDBInitializer>(container).Lifetime, typeof(CurrentScopeLifetime));
+                Assert.IsInstanceOfType(Registration<CatalogItemHiLoGenerator>(container).Lifetime, typeof(RootScopeLifetime));
             }
         }
 
         [TestMethod]
-        public void BothModes_RegisterDbContextAndInitializerPerScope_AndHiLoGeneratorAsSingleton()
+        public void NewItemQueue_IsNoOpInMockMode_AndMsmqOtherwise()
         {
-            foreach (var useMock in new[] { true, false })
+            using (var mock = Build(true))
             {
-                using (var container = Build(useMock))
-                {
-                    Assert.IsInstanceOfType(Registration<CatalogDBContext>(container).Lifetime, typeof(CurrentScopeLifetime));
-                    Assert.IsInstanceOfType(Registration<CatalogDBInitializer>(container).Lifetime, typeof(CurrentScopeLifetime));
-                    Assert.IsInstanceOfType(Registration<CatalogItemHiLoGenerator>(container).Lifetime, typeof(RootScopeLifetime));
-                }
+                Assert.AreEqual(typeof(NoOpNewItemQueue), Registration<INewItemQueue>(mock).Activator.LimitType);
+            }
+            using (var real = Build(false))
+            {
+                Assert.AreEqual(typeof(MsmqNewItemQueue), Registration<INewItemQueue>(real).Activator.LimitType);
             }
         }
     }

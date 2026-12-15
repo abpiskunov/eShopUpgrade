@@ -1,23 +1,16 @@
-﻿using Microsoft.AspNet.Identity;
-using Microsoft.AspNet.Identity.EntityFramework;
+using eShopLegacyMVC.Models.Infrastructure;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using System;
 using System.IO;
 using System.Net;
-using System.Security.Claims;
-using System.Threading.Tasks;
 
 namespace eShopLegacyMVC.Models
 {
     public class ApplicationUser : IdentityUser
     {
-        public async Task<ClaimsIdentity> GenerateUserIdentityAsync(UserManager<ApplicationUser> manager)
-        {
-            // Note the authenticationType must match the one defined in CookieAuthenticationOptions.AuthenticationType
-            var userIdentity = await manager.CreateIdentityAsync(this, DefaultAuthenticationTypes.ApplicationCookie);
-            // Add custom user claims here
-            return userIdentity;
-        }
-
-        private int? _zipCode = null; 
+        private int? _zipCode = null;
 
         public int? ZipCode
         {
@@ -45,14 +38,27 @@ namespace eShopLegacyMVC.Models
 
     public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     {
-        public ApplicationDbContext()
-            : base("IdentityDBContext", throwIfV1Schema: false)
+        public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+            : base(options)
         {
+            IdentitySchemaUpgrader.EnsureUpgraded(this);
         }
 
-        public static ApplicationDbContext Create()
+        protected override void OnModelCreating(ModelBuilder builder)
         {
-            return new ApplicationDbContext();
+            base.OnModelCreating(builder);
+
+            // ZipCode is computed through a remote lookup, never persisted.
+            builder.Entity<ApplicationUser>().Ignore(u => u.ZipCode);
+
+            // The v2 schema stores lockout end as datetime in LockoutEndDateUtc.
+            builder.Entity<ApplicationUser>()
+                .Property(u => u.LockoutEnd)
+                .HasColumnName("LockoutEndDateUtc")
+                .HasColumnType("datetime")
+                .HasConversion(
+                    v => v.HasValue ? v.Value.UtcDateTime : (DateTime?)null,
+                    v => v.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(v.Value, DateTimeKind.Utc)) : (DateTimeOffset?)null);
         }
     }
 }

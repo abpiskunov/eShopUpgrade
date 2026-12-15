@@ -1,24 +1,24 @@
-using System.Web;
-using System.Web.Mvc;
 using eShopLegacy.Models;
 using eShopLegacyMVC.Controllers;
+using eShopLegacyMVC.Infrastructure;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Moq;
 
 namespace eShopLegacyMVC.Test.Controllers
 {
     [TestClass]
     public class AspNetSessionControllerTest
     {
-        private Mock<HttpSessionStateBase> _session;
+        private TestSession _session;
         private AspNetSessionController _controller;
 
         [TestInitialize]
         public void Setup()
         {
-            _session = new Mock<HttpSessionStateBase>();
+            _session = new TestSession();
             var context = MvcTestHelper.CreateHttpContext();
-            context.SetupGet(c => c.Session).Returns(_session.Object);
+            context.Session = _session;
             _controller = new AspNetSessionController();
             MvcTestHelper.Attach(_controller, context);
         }
@@ -26,13 +26,14 @@ namespace eShopLegacyMVC.Test.Controllers
         [TestMethod]
         public void Index_Get_UsesDemoItemSessionKeyAsModel()
         {
-            var stored = new SessionDemoModel { IntSessionItem = 3, StringSessionItem = "x" };
-            _session.SetupGet(s => s["DemoItem"]).Returns(stored);
+            _session.SetObject("DemoItem", new SessionDemoModel { IntSessionItem = 3, StringSessionItem = "x" });
 
             var result = _controller.Index() as ViewResult;
 
             Assert.IsNotNull(result);
-            Assert.AreSame(stored, result.Model);
+            var model = (SessionDemoModel)result.Model;
+            Assert.AreEqual(3, model.IntSessionItem);
+            Assert.AreEqual("x", model.StringSessionItem);
         }
 
         [TestMethod]
@@ -53,7 +54,10 @@ namespace eShopLegacyMVC.Test.Controllers
 
             Assert.IsNotNull(result);
             Assert.AreSame(posted, result.Model);
-            _session.VerifySet(s => s["DemoItem"] = posted, Times.Once());
+            var stored = _session.GetObject<SessionDemoModel>("DemoItem");
+            Assert.AreEqual(9, stored.IntSessionItem);
+            Assert.AreEqual("y", stored.StringSessionItem);
+            Assert.IsTrue(_session.GetString("DemoItem").Contains("\"IntSessionItem\":9"));
         }
     }
 }

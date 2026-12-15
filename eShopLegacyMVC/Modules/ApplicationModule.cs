@@ -28,14 +28,24 @@ namespace eShopLegacyMVC.Modules
                     .InstancePerLifetimeScope();
             }
 
-            builder.RegisterType<CatalogDBContext>()
-                .InstancePerLifetimeScope();
-
             builder.RegisterType<CatalogDBInitializer>()
                 .InstancePerLifetimeScope();
 
             builder.RegisterType<CatalogItemHiLoGenerator>()
                 .SingleInstance();
+
+            if (this.useMockData)
+            {
+                builder.RegisterType<NoOpNewItemQueue>()
+                    .As<INewItemQueue>()
+                    .SingleInstance();
+            }
+            else
+            {
+                builder.RegisterType<MsmqNewItemQueue>()
+                    .As<INewItemQueue>()
+                    .SingleInstance();
+            }
         }
     }
 }

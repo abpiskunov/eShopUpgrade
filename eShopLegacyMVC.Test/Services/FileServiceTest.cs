@@ -1,7 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Web;
+using System.Text;
+using Microsoft.AspNetCore.Http;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using eShopLegacyMVC.Services;
@@ -19,21 +20,18 @@ namespace eShopLegacyMVC.Test.Services
         [TestInitialize]
         public void Setup()
         {
-            // Create a temporary directory for testing
             _testBasePath = Path.Combine(Path.GetTempPath(), "eShopTest_" + Guid.NewGuid().ToString());
             Directory.CreateDirectory(_testBasePath);
 
-            // Create test files
             foreach (var file in _testFiles)
             {
                 File.WriteAllText(Path.Combine(_testBasePath, file), "Test content");
             }
 
-            // Configure the service with local user context (no impersonation)
+            // Empty credentials: current user context, no impersonation
             _configuration = new FileServiceConfiguration
             {
                 BasePath = _testBasePath,
-                // Leave credentials empty to use current user context
                 ServiceAccountUsername = string.Empty,
                 ServiceAccountDomain = string.Empty,
                 ServiceAccountPassword = string.Empty
@@ -45,31 +43,23 @@ namespace eShopLegacyMVC.Test.Services
         [TestCleanup]
         public void Cleanup()
         {
-            // Clean up test files and directory
             if (Directory.Exists(_testBasePath))
             {
-                foreach (var file in Directory.GetFiles(_testBasePath))
-                {
-                    File.Delete(file);
-                }
-                Directory.Delete(_testBasePath);
+                Directory.Delete(_testBasePath, true);
             }
         }
 
         [TestMethod]
         public void Constructor_NullConfiguration_ThrowsArgumentNullException()
         {
-            // Act & Assert
             Assert.ThrowsException<ArgumentNullException>(() => new FileService(null));
         }
 
         [TestMethod]
         public void ListFiles_ReturnsAllFilesInBasePath()
         {
-            // Act
             var files = _service.ListFiles();
 
-            // Assert
             Assert.IsNotNull(files);
             Assert.AreEqual(_testFiles.Length, files.Count());
             foreach (var expectedFile in _testFiles)
@@ -81,52 +71,31 @@ namespace eShopLegacyMVC.Test.Services
         [TestMethod]
         public void DownloadFile_WithExistingFile_ReturnsFileContent()
         {
-            // Arrange
             string testContent = "This is test content";
             string testFile = "download_test.txt";
             File.WriteAllText(Path.Combine(_testBasePath, testFile), testContent);
 
-            // Act
             byte[] result = _service.DownloadFile(testFile);
 
-            // Assert
-            Assert.IsNotNull(result);
-            string actualContent = System.Text.Encoding.UTF8.GetString(result);
-            Assert.AreEqual(testContent, actualContent);
+            Assert.AreEqual(testContent, Encoding.UTF8.GetString(result));
         }
 
         [TestMethod]
         public void DownloadFile_WithNonExistingFile_ThrowsFileNotFoundException()
         {
-            // Arrange
-            string nonExistingFile = "non_existing_file.txt";
+            Assert.ThrowsException<FileNotFoundException>(() => _service.DownloadFile("non_existing_file.txt"));
+        }
 
-            // Act & Assert
-            Assert.ThrowsException<FileNotFoundException>(() => _service.DownloadFile(nonExistingFile));
-        }        [TestMethod]
-        public void UploadFile_WithHttpFilesCollection_DoesNotThrow()
+        [TestMethod]
+        public void UploadFile_WithFormFileCollection_WritesFileToBasePath()
         {
-            // Arrange
-            var mockHttpFileCollection = new Mock<HttpFileCollectionBase>();
-            var mockHttpPostedFile = new Mock<HttpPostedFileBase>();
-            
-            mockHttpPostedFile.Setup(f => f.FileName).Returns("test.txt");
-            mockHttpPostedFile.Setup(f => f.InputStream).Returns(new MemoryStream(new byte[] { 0x01, 0x02, 0x03 }));
-            mockHttpFileCollection.Setup(f => f.Count).Returns(1);
-            mockHttpFileCollection.Setup(f => f[0]).Returns(mockHttpPostedFile.Object);
-            mockHttpFileCollection.Setup(f => f[It.IsAny<int>()]).Returns(mockHttpPostedFile.Object);
-            
-            // Act & Assert - should not throw any exceptions
-            try
-            {
-                _service.UploadFile(mockHttpFileCollection.Object);
-                // If we get here, the test passed
-                Assert.IsTrue(true);
-            }
-            catch (Exception ex)
-            {
-                Assert.Fail($"Expected no exception, but got: {ex.Message}");
-            }
+            var content = new byte[] { 0x01, 0x02, 0x03 };
+            var formFile = new FormFile(new MemoryStream(content), 0, content.Length, "file", "test.txt");
+            var files = new FormFileCollection { formFile };
+
+            _service.UploadFile(files);
+
+            CollectionAssert.AreEqual(content, File.ReadAllBytes(Path.Combine(_testBasePath, "test.txt")));
         }
     }
 }
