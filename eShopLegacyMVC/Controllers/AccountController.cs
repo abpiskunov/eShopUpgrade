@@ -89,7 +89,6 @@ namespace eShopLegacyMVC.Controllers
         //
         // POST: /Account/LogOff
         [HttpPost]
-        [AllowAnonymous]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> LogOff()
         {

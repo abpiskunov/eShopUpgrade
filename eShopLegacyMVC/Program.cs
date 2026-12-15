@@ -51,6 +51,8 @@ builder.Services.Configure<PasswordHasherOptions>(options =>
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
     {
         options.User.RequireUniqueEmail = true;
+        // The email is the user name; v2 had AllowOnlyAlphanumericUserNames = false.
+        options.User.AllowedUserNameCharacters = null;
         options.Password.RequiredLength = 6;
         options.Password.RequireNonAlphanumeric = true;
         options.Password.RequireDigit = true;
