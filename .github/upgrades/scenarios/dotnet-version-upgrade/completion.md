@@ -16,7 +16,7 @@ Decisions applied:
 - JSON for `GET api/files`.
 - EF6 6.5.x kept.
 - ASP.NET Core Identity with V2 password hashes.
-- `INewItemPublisher` replaces `Experimental.System.Messaging`.
+- `CatalogController` publishes through `INewItemPublisher`, backed by `MsmqNewItemPublisher`, which still uses the `Experimental.System.Messaging` package (MSMQ queue).
 - MSTest 3.x with Moq.
 - Baseline build waived: the net461 targeting pack is not available.
 
