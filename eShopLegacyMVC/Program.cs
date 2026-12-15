@@ -7,9 +7,9 @@ using eShopLegacyMVC.Models.Infrastructure;
 using eShopLegacyMVC.Modules;
 using log4net;
 using log4net.Config;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -43,9 +43,30 @@ builder.Services.AddHttpContextAccessor();
 // No-op when no connection string is configured.
 builder.Services.AddApplicationInsightsTelemetry();
 
-// STUB:package Microsoft.AspNet.Identity | types: cookie authentication placeholder | task: tsk_01M9W7CBX69W6E3Z3N7ESGX7XB
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(options => options.LoginPath = "/Account/Login");
+// ASP.NET Core Identity over the existing Identity v2 schema (EF6, no schema updater).
+var identityConnectionString = builder.Configuration.GetConnectionString("IdentityDBContext");
+builder.Services.AddScoped(_ => new ApplicationDbContext(identityConnectionString));
+builder.Services.Configure<PasswordHasherOptions>(options =>
+    options.CompatibilityMode = PasswordHasherCompatibilityMode.IdentityV2);
+builder.Services.AddIdentityCore<ApplicationUser>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        // The email is the user name; v2 had AllowOnlyAlphanumericUserNames = false.
+        options.User.AllowedUserNameCharacters = null;
+        options.Password.RequiredLength = 6;
+        options.Password.RequireNonAlphanumeric = true;
+        options.Password.RequireDigit = true;
+        options.Password.RequireLowercase = true;
+        options.Password.RequireUppercase = true;
+        options.Lockout.AllowedForNewUsers = true;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+        options.Lockout.MaxFailedAccessAttempts = 5;
+    })
+    .AddUserStore<ApplicationUserStore>()
+    .AddSignInManager();
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
+    .AddIdentityCookies();
+builder.Services.ConfigureApplicationCookie(options => options.LoginPath = "/Account/Login");
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
