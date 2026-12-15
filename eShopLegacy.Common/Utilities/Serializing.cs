@@ -16,7 +16,7 @@ namespace eShopLegacy.Utilities
         public object DeserializeBinary(Stream stream)
         {
             stream.Seek(0, SeekOrigin.Begin);
-            return JsonSerializer.Deserialize<object>(stream);
+            return JsonSerializer.Deserialize<JsonElement>(stream);
         }
     }
 }
