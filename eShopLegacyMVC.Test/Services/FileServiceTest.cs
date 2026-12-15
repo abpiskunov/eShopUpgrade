@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using eShopLegacyMVC.Services;
@@ -107,19 +107,17 @@ namespace eShopLegacyMVC.Test.Services
         public void UploadFile_WithHttpFilesCollection_DoesNotThrow()
         {
             // Arrange
-            var mockHttpFileCollection = new Mock<HttpFileCollectionBase>();
-            var mockHttpPostedFile = new Mock<HttpPostedFileBase>();
+            var mockHttpPostedFile = new Mock<IFormFile>();
             
             mockHttpPostedFile.Setup(f => f.FileName).Returns("test.txt");
-            mockHttpPostedFile.Setup(f => f.InputStream).Returns(new MemoryStream(new byte[] { 0x01, 0x02, 0x03 }));
-            mockHttpFileCollection.Setup(f => f.Count).Returns(1);
-            mockHttpFileCollection.Setup(f => f[0]).Returns(mockHttpPostedFile.Object);
-            mockHttpFileCollection.Setup(f => f[It.IsAny<int>()]).Returns(mockHttpPostedFile.Object);
+            mockHttpPostedFile.Setup(f => f.CopyTo(It.IsAny<Stream>()))
+                .Callback<Stream>(s => s.Write(new byte[] { 0x01, 0x02, 0x03 }, 0, 3));
+            var mockHttpFileCollection = new FormFileCollection { mockHttpPostedFile.Object };
             
             // Act & Assert - should not throw any exceptions
             try
             {
-                _service.UploadFile(mockHttpFileCollection.Object);
+                _service.UploadFile(mockHttpFileCollection);
                 // If we get here, the test passed
                 Assert.IsTrue(true);
             }

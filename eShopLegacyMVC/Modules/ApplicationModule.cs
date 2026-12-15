@@ -1,41 +1,30 @@
-﻿using Autofac;
 using eShopLegacyMVC.Models;
 using eShopLegacyMVC.Models.Infrastructure;
 using eShopLegacyMVC.Services;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace eShopLegacyMVC.Modules
 {
-    public class ApplicationModule : Module
+    public static class ApplicationModule
     {
-        private bool useMockData;
-
-        public ApplicationModule(bool useMockData)
+        public static IServiceCollection AddApplicationModule(this IServiceCollection services, IConfiguration configuration, bool useMockData)
         {
-            this.useMockData = useMockData;
-        }
-        protected override void Load(ContainerBuilder builder)
-        {
-            if (this.useMockData)
+            if (useMockData)
             {
-                builder.RegisterType<CatalogServiceMock>()
-                    .As<ICatalogService>()
-                    .SingleInstance();
+                services.AddSingleton<ICatalogService, CatalogServiceMock>();
             }
             else
             {
-                builder.RegisterType<CatalogService>()
-                    .As<ICatalogService>()
-                    .InstancePerLifetimeScope();
+                services.AddScoped<ICatalogService, CatalogService>();
             }
 
-            builder.RegisterType<CatalogDBContext>()
-                .InstancePerLifetimeScope();
+            services.AddScoped(_ => new CatalogDBContext(configuration.GetConnectionString("CatalogDBContext")));
+            services.AddScoped<CatalogDBInitializer>();
+            services.AddSingleton<CatalogItemHiLoGenerator>();
+            services.AddSingleton<INewItemPublisher>(_ => new MsmqNewItemPublisher(configuration["NewItemQueuePath"]));
 
-            builder.RegisterType<CatalogDBInitializer>()
-                .InstancePerLifetimeScope();
-
-            builder.RegisterType<CatalogItemHiLoGenerator>()
-                .SingleInstance();
+            return services;
         }
     }
 }

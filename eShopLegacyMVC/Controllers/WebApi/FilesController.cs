@@ -1,15 +1,12 @@
-﻿using eShopLegacy.Utilities;
+using eShopLegacy.Utilities;
 using eShopLegacyMVC.Services;
-using System;
+using Microsoft.AspNetCore.Mvc;
 using System.Linq;
-using System.Net;
-using System.Net.Http;
-using System.Net.Http.Headers;
-using System.Web.Http;
 
 namespace eShopLegacyMVC.Controllers.WebApi
 {
-    public class FilesController : ApiController
+    [Route("api/files")]
+    public class FilesController : ControllerBase
     {
         private ICatalogService _service;
 
@@ -19,7 +16,8 @@ namespace eShopLegacyMVC.Controllers.WebApi
         }
 
         // GET api/<controller>
-        public HttpResponseMessage Get()
+        [HttpGet]
+        public IActionResult Get()
         {
             var brands = _service.GetCatalogBrands()
                 .Select(b => new BrandDTO
@@ -28,13 +26,8 @@ namespace eShopLegacyMVC.Controllers.WebApi
                     Brand = b.Brand
                 }).ToList();
             var serializer = new Serializing();
-            var response = new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StreamContent(serializer.SerializeJson(brands))
-            };
-            response.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 
-            return response;
+            return File(serializer.SerializeJson(brands), "application/json");
         }
 
         public class BrandDTO

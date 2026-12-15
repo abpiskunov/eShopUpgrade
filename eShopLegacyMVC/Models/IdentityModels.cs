@@ -1,23 +1,18 @@
-﻿using Microsoft.AspNet.Identity;
-using Microsoft.AspNet.Identity.EntityFramework;
+using Microsoft.AspNetCore.Identity;
+using System;
+using System.Data.Entity;
+using System.Data.Entity.ModelConfiguration;
 using System.IO;
-using System.Net;
-using System.Security.Claims;
-using System.Threading.Tasks;
+using System.Net.Http;
 
 namespace eShopLegacyMVC.Models
 {
     public class ApplicationUser : IdentityUser
     {
-        public async Task<ClaimsIdentity> GenerateUserIdentityAsync(UserManager<ApplicationUser> manager)
-        {
-            // Note the authenticationType must match the one defined in CookieAuthenticationOptions.AuthenticationType
-            var userIdentity = await manager.CreateIdentityAsync(this, DefaultAuthenticationTypes.ApplicationCookie);
-            // Add custom user claims here
-            return userIdentity;
-        }
+        // Identity 2 stores the lockout end as a UTC DateTime in this column
+        public DateTime? LockoutEndDateUtc { get; set; }
 
-        private int? _zipCode = null; 
+        private int? _zipCode = null;
 
         public int? ZipCode
         {
@@ -26,15 +21,9 @@ namespace eShopLegacyMVC.Models
                 if (_zipCode is null)
                 {
                     var uri = string.Format("http://10.0.0.42/UserLookup.svc/zipCode?id={0}", Id);
-                    var req = HttpWebRequest.Create(uri) as HttpWebRequest;
-                    req.Method = "GET";
-                    req.ServicePoint.Expect100Continue = false;
-
-                    var response = req.GetResponse();
-                    var responseStream = response.GetResponseStream();
-                    using (var reader = new StreamReader(responseStream))
+                    using (var client = new HttpClient())
                     {
-                        var zipCode = reader.ReadToEnd();
+                        var zipCode = client.GetStringAsync(uri).GetAwaiter().GetResult();
                         _zipCode = int.Parse(zipCode);
                     }
                 }
@@ -43,16 +32,31 @@ namespace eShopLegacyMVC.Models
         }
     }
 
-    public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
+    // Maps the existing ASP.NET Identity 2 tables. The schema is owned elsewhere and is never created or altered from here.
+    [DbConfigurationType(typeof(EntityFrameworkConfiguration))]
+    public class ApplicationDbContext : DbContext
     {
-        public ApplicationDbContext()
-            : base("IdentityDBContext", throwIfV1Schema: false)
+        public ApplicationDbContext(string connectionString) : base(connectionString)
         {
+            Database.SetInitializer<ApplicationDbContext>(null);
         }
 
-        public static ApplicationDbContext Create()
+        public DbSet<ApplicationUser> Users { get; set; }
+
+        protected override void OnModelCreating(DbModelBuilder modelBuilder)
         {
-            return new ApplicationDbContext();
+            var user = modelBuilder.Entity<ApplicationUser>();
+            user.ToTable("AspNetUsers");
+            user.HasKey(u => u.Id);
+            user.Property(u => u.UserName).IsRequired().HasMaxLength(256);
+            user.Property(u => u.Email).HasMaxLength(256);
+            user.Ignore(u => u.NormalizedUserName);
+            user.Ignore(u => u.NormalizedEmail);
+            user.Ignore(u => u.ConcurrencyStamp);
+            user.Ignore(u => u.LockoutEnd);
+            user.Ignore(u => u.ZipCode);
+
+            base.OnModelCreating(modelBuilder);
         }
     }
 }
