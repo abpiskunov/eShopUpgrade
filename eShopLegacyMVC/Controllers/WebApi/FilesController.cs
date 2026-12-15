@@ -15,8 +15,8 @@ namespace eShopLegacyMVC.Controllers.WebApi
             _service = service;
         }
 
-        // GET api/<controller>
-        [HttpGet]
+        // GET api/<controller>; the optional id segment is ignored as it was in Web API
+        [HttpGet("{id?}")]
         public IActionResult Get()
         {
             var brands = _service.GetCatalogBrands()

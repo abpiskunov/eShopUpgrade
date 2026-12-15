@@ -15,27 +15,21 @@ namespace eShopLegacyMVC.Controllers.WebApi
             _service = service;
         }
 
-        // GET api/<controller>
-        [HttpGet]
-        public IEnumerable<Models.CatalogBrand> Get()
+        // GET api/<controller> and api/<controller>/5 or api/<controller>?id=5
+        [HttpGet("{id:int?}")]
+        public IActionResult Get(int? id)
         {
             var brands = _service.GetCatalogBrands();
-            return brands;
-        }
+            if (id == null) return Ok(brands);
 
-        // GET api/<controller>/5
-        [HttpGet("{id:int}")]
-        public IActionResult Get(int id)
-        {
-            var brands = _service.GetCatalogBrands();
             var brand = brands.FirstOrDefault(x => x.Id == id);
             if (brand == null) return NotFound();
 
             return Ok(brand);
         }
 
-        // DELETE api/<controller>/5
-        [HttpDelete("{id:int}")]
+        // DELETE api/<controller>/5 or api/<controller>?id=5
+        [HttpDelete("{id:int?}")]
         public IActionResult Delete(int id)
         {
             var brandToDelete = _service.GetCatalogBrands().FirstOrDefault(x => x.Id == id);
