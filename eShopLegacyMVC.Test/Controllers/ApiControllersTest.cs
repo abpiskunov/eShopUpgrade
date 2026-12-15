@@ -1,13 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Net;
-using System.Web.Http;
-using System.Web.Http.Results;
-using System.Web.Mvc;
 using eShopLegacyMVC.Controllers.Api;
 using eShopLegacyMVC.Controllers.WebApi;
 using eShopLegacyMVC.Models;
 using eShopLegacyMVC.Services;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 
@@ -32,13 +29,11 @@ namespace eShopLegacyMVC.Test.Controllers
         [TestMethod]
         public void ApiCatalog_Index_ReturnsHelloWorldJson()
         {
-            var result = new CatalogController2().Index() as JsonResult;
+            var result = new CatalogController2().Index() as DenyGetJsonResult;
 
             Assert.IsNotNull(result);
-            var message = result.Data.GetType().GetProperty("Message").GetValue(result.Data);
+            var message = result.Value.GetType().GetProperty("Message").GetValue(result.Value);
             Assert.AreEqual("Hello World!", message);
-            // Default MVC 5 behavior: a GET to this action throws when the result executes.
-            Assert.AreEqual(JsonRequestBehavior.DenyGet, result.JsonRequestBehavior);
         }
 
         [TestMethod]
@@ -53,10 +48,10 @@ namespace eShopLegacyMVC.Test.Controllers
         [TestMethod]
         public void Brands_GetById_WithExistingBrand_ReturnsOkWithBrand()
         {
-            var result = new BrandsController(_service.Object).Get(2) as OkNegotiatedContentResult<CatalogBrand>;
+            var result = new BrandsController(_service.Object).Get(2) as OkObjectResult;
 
             Assert.IsNotNull(result);
-            Assert.AreEqual(".NET", result.Content.Brand);
+            Assert.AreEqual(".NET", ((CatalogBrand)result.Value).Brand);
         }
 
         [TestMethod]
@@ -68,29 +63,34 @@ namespace eShopLegacyMVC.Test.Controllers
         [TestMethod]
         public void Brands_Delete_WithExistingBrand_Returns200AndDoesNotDelete()
         {
-            var result = new BrandsController(_service.Object).Delete(1) as ResponseMessageResult;
+            var result = new BrandsController(_service.Object).Delete(1) as OkResult;
 
             Assert.IsNotNull(result);
-            Assert.AreEqual(HttpStatusCode.OK, result.Response.StatusCode);
+            Assert.AreEqual(200, result.StatusCode);
             _service.Verify(s => s.RemoveCatalogItem(It.IsAny<CatalogItem>()), Times.Never());
         }
 
         [TestMethod]
         public void Brands_Delete_WithUnknownBrand_Returns404()
         {
-            var result = new BrandsController(_service.Object).Delete(99) as ResponseMessageResult;
+            var result = new BrandsController(_service.Object).Delete(99) as NotFoundResult;
 
             Assert.IsNotNull(result);
-            Assert.AreEqual(HttpStatusCode.NotFound, result.Response.StatusCode);
+            Assert.AreEqual(404, result.StatusCode);
         }
 
         [TestMethod]
         public void Files_Get_Returns200WithBrandsAsJsonArray()
         {
-            var response = new FilesController(_service.Object).Get();
+            var result = new FilesController(_service.Object).Get() as FileStreamResult;
 
-            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-            var body = response.Content.ReadAsStringAsync().Result;
+            Assert.IsNotNull(result);
+            Assert.AreEqual("application/json", result.ContentType);
+            string body;
+            using (var reader = new System.IO.StreamReader(result.FileStream))
+            {
+                body = reader.ReadToEnd();
+            }
             Assert.AreEqual("[{\"Id\":1,\"Brand\":\"Azure\"},{\"Id\":2,\"Brand\":\".NET\"}]", body);
         }
     }

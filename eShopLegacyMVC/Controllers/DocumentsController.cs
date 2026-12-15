@@ -1,38 +1,54 @@
-﻿using eShopLegacyMVC.Services;
-using System.Web;
-using System.Web.Mvc;
+using eShopLegacyMVC.Services;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OutputCaching;
+using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.Extensions.Configuration;
 
 namespace eShopLegacyMVC.Controllers
 {
     public class DocumentsController : Controller
     {
-        // GET: Files
-        public ActionResult Index()
+        private static readonly FileExtensionContentTypeProvider ContentTypes = new FileExtensionContentTypeProvider();
+
+        private readonly IConfiguration configuration;
+
+        public DocumentsController(IConfiguration configuration)
         {
-            var files = FileService.Create().ListFiles();
+            this.configuration = configuration;
+        }
+
+        // GET: Files
+        public IActionResult Index()
+        {
+            var files = FileService.Create(configuration).ListFiles();
             return View(files);
         }
 
-        [OutputCache(VaryByParam = "filename", Duration = int.MaxValue)]
+        [OutputCache(Duration = int.MaxValue, VaryByQueryKeys = new[] { "filename" })]
         public FileResult Download(string filename)
         {
-            var fileService = FileService.Create();
+            var fileService = FileService.Create(configuration);
             var file = fileService.DownloadFile(filename);
-            FileContentResult fc = new FileContentResult(file, MimeMapping.GetMimeMapping(filename));
+            if (!ContentTypes.TryGetContentType(filename, out var contentType))
+            {
+                contentType = "application/octet-stream";
+            }
+
+            FileContentResult fc = new FileContentResult(file, contentType);
             fc.FileDownloadName = filename;
             return fc;
         }
 
-        public ActionResult Upload()
+        public IActionResult Upload()
         {
             return View();
         }
 
         [HttpPost]
-        public ActionResult UploadDocument()
+        public IActionResult UploadDocument()
         {
-            var fileService = FileService.Create();
-            fileService.UploadFile(Request.Files);
+            var fileService = FileService.Create(configuration);
+            fileService.UploadFile(Request.Form.Files);
             return RedirectToAction("Index");
         }
     }

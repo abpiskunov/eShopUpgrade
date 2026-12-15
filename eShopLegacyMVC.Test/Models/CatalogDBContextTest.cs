@@ -1,97 +1,67 @@
-using System;
-using System.Data.Entity;
-using System.Data.Entity.Core.Metadata.Edm;
-using System.Data.Entity.Infrastructure;
 using System.Linq;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Moq;
 using eShopLegacyMVC.Models;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace eShopLegacyMVC.Test.Models
 {
     [TestClass]
     public class CatalogDBContextTest
     {
+        private static CatalogDBContext CreateContext() =>
+            new CatalogDBContext(new DbContextOptionsBuilder<CatalogDBContext>().UseInMemoryDatabase("catalog-" + System.Guid.NewGuid()).Options);
+
         [TestMethod]
-        public void CatalogDBContext_HasDbSetForCatalogItems()
+        public void CatalogDBContext_HasDbSets()
         {
-            // Arrange & Act
-            using (var context = new InMemoryCatalogDBContext())
-            {
-                // Assert
-                Assert.IsNotNull(context.CatalogItems);
-            }
+            using var context = CreateContext();
+
+            Assert.IsNotNull(context.CatalogItems);
+            Assert.IsNotNull(context.CatalogBrands);
+            Assert.IsNotNull(context.CatalogTypes);
         }
 
         [TestMethod]
-        public void CatalogDBContext_HasDbSetForCatalogBrands()
+        public void CatalogDBContext_MapsExistingTableNames()
         {
-            // Arrange & Act
-            using (var context = new InMemoryCatalogDBContext())
-            {
-                // Assert
-                Assert.IsNotNull(context.CatalogBrands);
-            }
+            using var context = CreateContext();
+
+            Assert.AreEqual("Catalog", context.Model.FindEntityType(typeof(CatalogItem)).GetTableName());
+            Assert.AreEqual("CatalogBrand", context.Model.FindEntityType(typeof(CatalogBrand)).GetTableName());
+            Assert.AreEqual("CatalogType", context.Model.FindEntityType(typeof(CatalogType)).GetTableName());
         }
 
         [TestMethod]
-        public void CatalogDBContext_HasDbSetForCatalogTypes()
+        public void CatalogDBContext_ConfiguresRelationshipsAndRequiredFields()
         {
-            // Arrange & Act
-            using (var context = new InMemoryCatalogDBContext())
-            {
-                // Assert
-                Assert.IsNotNull(context.CatalogTypes);
-            }
-        }        [TestMethod]
-        public void CatalogDBContext_ModelCreation_DoesNotThrow()
-        {
-            // Arrange & Act & Assert
-            // This test simply verifies that model creation doesn't throw exceptions
-            using (var context = new InMemoryCatalogDBContext())
-            {
-                // If the model is configured correctly, creating the context will not throw
-                Assert.IsNotNull(context);
-            }
+            using var context = CreateContext();
+            var item = context.Model.FindEntityType(typeof(CatalogItem));
+
+            var foreignKeys = item.GetForeignKeys().Select(f => f.PrincipalEntityType.ClrType).ToList();
+            CollectionAssert.Contains(foreignKeys, typeof(CatalogBrand));
+            CollectionAssert.Contains(foreignKeys, typeof(CatalogType));
+            Assert.IsFalse(item.FindProperty(nameof(CatalogItem.Name)).IsNullable);
+            Assert.AreEqual(50, item.FindProperty(nameof(CatalogItem.Name)).GetMaxLength());
         }
-        
+
         [TestMethod]
-        public void CatalogDBContext_OnModelCreating_ConfiguresEntityRelationships()
+        public void CatalogDBContext_RoundTripsItemWithBrandAndType()
         {
-            // This is a simplified test that just verifies basic model configuration
-            // without relying on specific EF metadata APIs which might differ between versions
-            using (var context = new InMemoryCatalogDBContext())
+            var options = new DbContextOptionsBuilder<CatalogDBContext>().UseInMemoryDatabase("rt-" + System.Guid.NewGuid()).Options;
+            using (var context = new CatalogDBContext(options))
             {
-                // Setup test data
-                var brand = new CatalogBrand { Id = 1, Brand = "Test Brand" };
-                var type = new CatalogType { Id = 1, Type = "Test Type" };
-                var item = new CatalogItem { 
-                    Id = 1, 
-                    Name = "Test Item",
-                    CatalogBrandId = brand.Id,
-                    CatalogTypeId = type.Id
-                };
-                
-                // This would throw if the model wasn't set up correctly
-                // Just checking that we can access relationships between these entities
-                Assert.AreEqual(brand.Id, item.CatalogBrandId);
-                Assert.AreEqual(type.Id, item.CatalogTypeId);
+                context.CatalogBrands.Add(new CatalogBrand { Id = 1, Brand = "Test Brand" });
+                context.CatalogTypes.Add(new CatalogType { Id = 1, Type = "Test Type" });
+                context.CatalogItems.Add(new CatalogItem { Id = 1, Name = "Test Item", CatalogBrandId = 1, CatalogTypeId = 1 });
+                context.SaveChanges();
             }
-        }
-    }    // A test-specific implementation of CatalogDBContext that avoids hitting the database
-    public class InMemoryCatalogDBContext : CatalogDBContext
-    {
-        public InMemoryCatalogDBContext() : base()
-        {
-            // Disable database initialization for tests
-            Database.SetInitializer<InMemoryCatalogDBContext>(null);
-        }
-        
-        // Override SaveChanges to avoid hitting the database during tests
-        public override int SaveChanges()
-        {
-            // No-op for tests
-            return 0;
+
+            using (var context = new CatalogDBContext(options))
+            {
+                var item = context.CatalogItems.Include(i => i.CatalogBrand).Include(i => i.CatalogType).Single();
+                Assert.AreEqual("Test Brand", item.CatalogBrand.Brand);
+                Assert.AreEqual("Test Type", item.CatalogType.Type);
+            }
         }
     }
 }

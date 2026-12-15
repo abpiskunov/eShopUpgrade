@@ -1,10 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
 using eShopLegacyMVC.Controllers;
 using eShopLegacyMVC.Models;
 using eShopLegacyMVC.Services;
 using eShopLegacyMVC.ViewModel;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 
@@ -23,7 +24,7 @@ namespace eShopLegacyMVC.Test.Controllers
             _service = new Mock<ICatalogService>();
             _service.Setup(s => s.GetCatalogBrands()).Returns(new List<CatalogBrand> { new CatalogBrand { Id = 1, Brand = "Azure" }, new CatalogBrand { Id = 2, Brand = ".NET" } });
             _service.Setup(s => s.GetCatalogTypes()).Returns(new List<CatalogType> { new CatalogType { Id = 1, Type = "Mug" }, new CatalogType { Id = 2, Type = "T-Shirt" } });
-            _controller = new CatalogController(_service.Object);
+            _controller = new CatalogController(_service.Object, new Mock<INewItemQueue>().Object);
             MvcTestHelper.Attach(_controller, MvcTestHelper.CreateHttpContext());
         }
 
@@ -36,7 +37,7 @@ namespace eShopLegacyMVC.Test.Controllers
             var result = _controller.Index() as ViewResult;
 
             Assert.IsNotNull(result);
-            Assert.AreEqual(string.Empty, result.ViewName);
+            Assert.IsNull(result.ViewName);
             var model = result.Model as PaginatedItemsViewModel<CatalogItem>;
             Assert.IsNotNull(model);
             Assert.AreEqual(2, model.TotalItems);
@@ -79,8 +80,8 @@ namespace eShopLegacyMVC.Test.Controllers
 
             Assert.IsNotNull(result);
             Assert.IsInstanceOfType(result.Model, typeof(CatalogItem));
-            var brands = result.ViewBag.CatalogBrandId as SelectList;
-            var types = result.ViewBag.CatalogTypeId as SelectList;
+            var brands = result.ViewData["CatalogBrandId"] as SelectList;
+            var types = result.ViewData["CatalogTypeId"] as SelectList;
             Assert.IsNotNull(brands);
             Assert.IsNotNull(types);
             Assert.AreEqual(2, brands.SelectedValue);
@@ -119,7 +120,7 @@ namespace eShopLegacyMVC.Test.Controllers
         {
             _service.Setup(s => s.FindCatalogItem(404)).Returns((CatalogItem)null);
 
-            Assert.IsInstanceOfType(_controller.Delete(404), typeof(HttpNotFoundResult));
+            Assert.IsInstanceOfType(_controller.Delete(404), typeof(NotFoundResult));
         }
 
         [TestMethod]

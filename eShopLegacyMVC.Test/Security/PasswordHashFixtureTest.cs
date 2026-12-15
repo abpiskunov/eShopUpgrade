@@ -1,32 +1,38 @@
 using System;
 using System.IO;
-using Microsoft.AspNet.Identity;
+using System.Text.Json;
+using eShopLegacyMVC.Models;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Newtonsoft.Json.Linq;
 
 namespace eShopLegacyMVC.Test.Security
 {
-    // Locks the Identity v2 hash format so the port can prove existing hashes still verify.
+    // Existing Identity v2 hashes must verify under ASP.NET Core Identity and be flagged for rehash.
     [TestClass]
     public class PasswordHashFixtureTest
     {
-        private static JObject Fixture() =>
-            JObject.Parse(File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "TestData", "identity-v2-password-hash.json")));
+        private static readonly ApplicationUser User = new ApplicationUser();
+
+        private static (string hash, string password) Fixture()
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "identity-v2-password-hash.json")));
+            return (doc.RootElement.GetProperty("hash").GetString(), doc.RootElement.GetProperty("password").GetString());
+        }
 
         [TestMethod]
-        public void CommittedV2Hash_VerifiesForKnownPassword()
+        public void CommittedV2Hash_VerifiesForKnownPassword_AndRequestsRehash()
         {
-            var fixture = Fixture();
+            var (hash, password) = Fixture();
 
-            var result = new PasswordHasher().VerifyHashedPassword((string)fixture["hash"], (string)fixture["password"]);
+            var result = new PasswordHasher<ApplicationUser>().VerifyHashedPassword(User, hash, password);
 
-            Assert.AreEqual(PasswordVerificationResult.Success, result);
+            Assert.AreEqual(PasswordVerificationResult.SuccessRehashNeeded, result);
         }
 
         [TestMethod]
         public void CommittedV2Hash_FailsForWrongPassword()
         {
-            var result = new PasswordHasher().VerifyHashedPassword((string)Fixture()["hash"], "not-the-password");
+            var result = new PasswordHasher<ApplicationUser>().VerifyHashedPassword(User, Fixture().hash, "not-the-password");
 
             Assert.AreEqual(PasswordVerificationResult.Failed, result);
         }
@@ -34,22 +40,23 @@ namespace eShopLegacyMVC.Test.Security
         [TestMethod]
         public void V2Hash_HasVersionByteZeroAndExpectedLength()
         {
-            var bytes = Convert.FromBase64String((string)Fixture()["hash"]);
+            var bytes = Convert.FromBase64String(Fixture().hash);
 
             Assert.AreEqual(0x00, bytes[0]);
             Assert.AreEqual(49, bytes.Length);
         }
 
         [TestMethod]
-        public void FreshHash_ProducesDifferentSaltedHashThatStillVerifies()
+        public void FreshHash_IsV3AndVerifiesWithoutRehash()
         {
-            var hasher = new PasswordHasher();
-            var fixture = Fixture();
+            var hasher = new PasswordHasher<ApplicationUser>();
+            var (hash, password) = Fixture();
 
-            var fresh = hasher.HashPassword((string)fixture["password"]);
+            var fresh = hasher.HashPassword(User, password);
 
-            Assert.AreNotEqual((string)fixture["hash"], fresh);
-            Assert.AreEqual(PasswordVerificationResult.Success, hasher.VerifyHashedPassword(fresh, (string)fixture["password"]));
+            Assert.AreNotEqual(hash, fresh);
+            Assert.AreEqual(0x01, Convert.FromBase64String(fresh)[0]);
+            Assert.AreEqual(PasswordVerificationResult.Success, hasher.VerifyHashedPassword(User, fresh, password));
         }
     }
 }

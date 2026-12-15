@@ -1,4 +1,4 @@
-﻿@model eShopLegacyMVC.Models.CatalogItem
+@model eShopLegacyMVC.Models.CatalogItem
 
 @{
     ViewBag.Title = "Edit";
@@ -36,7 +36,7 @@
                 <div class="form-group">
                     @Html.LabelFor(model => model.CatalogBrandId, "CatalogBrandId", htmlAttributes: new { @class = "control-label col-md-4" })
                     <div class="col-md-8">
-                        @Html.DropDownList("CatalogBrandId", null, htmlAttributes: new { @class = "form-control" })
+                        @Html.DropDownList("CatalogBrandId", (IEnumerable<SelectListItem>)null, htmlAttributes: new { @class = "form-control" })
                         @Html.ValidationMessageFor(model => model.CatalogBrandId, "", new { @class = "text-danger" })
                     </div>
                 </div>
@@ -44,7 +44,7 @@
                 <div class="form-group">
                     @Html.LabelFor(model => model.CatalogTypeId, "CatalogTypeId", htmlAttributes: new { @class = "control-label col-md-4" })
                     <div class="col-md-8">
-                        @Html.DropDownList("CatalogTypeId", null, htmlAttributes: new { @class = "form-control" })
+                        @Html.DropDownList("CatalogTypeId", (IEnumerable<SelectListItem>)null, htmlAttributes: new { @class = "form-control" })
                         @Html.ValidationMessageFor(model => model.CatalogTypeId, "", new { @class = "text-danger" })
                     </div>
                 </div>
@@ -101,5 +101,6 @@
 }
 
 @section Scripts {
-    @Scripts.Render("~/bundles/jqueryval")
+    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+    <script src="~/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js"></script>
 }
