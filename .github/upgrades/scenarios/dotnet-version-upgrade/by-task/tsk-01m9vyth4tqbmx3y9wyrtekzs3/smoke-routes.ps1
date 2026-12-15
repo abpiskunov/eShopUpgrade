@@ -1,11 +1,21 @@
 # Route smoke check for eShopLegacyMVC (UseMockData=true).
-# Usage: pwsh ./smoke-routes.ps1 [-Port 5199] [-NoBuild] [-IdentityConnectionString <sql connection string>]
-# The Identity flow needs SQL Server or LocalDB; the default is a throwaway LocalDB database that is dropped afterwards.
+# Usage: pwsh ./smoke-routes.ps1 [-Port 5199] [-NoBuild] [-IdentityConnectionString <conn>] [-LegacyUserEmail <e> -LegacyUserPassword <p>]
+# The Identity flow needs SQL Server or LocalDB. By default the script creates a uniquely named LocalDB database and
+# drops only that database afterwards. A connection string you pass is never dropped. The optional legacy user must
+# already exist in the target (for example an ASP.NET Identity 2 database) and is logged in as an extra check.
 param(
     [int]$Port = 5199,
     [switch]$NoBuild,
-    [string]$IdentityConnectionString = 'Data Source=(LocalDb)\MSSQLLocalDB; Initial Catalog=eShopSmokeIdentity; Integrated Security=True'
+    [string]$IdentityConnectionString = '',
+    [string]$LegacyUserEmail = '',
+    [string]$LegacyUserPassword = ''
 )
+
+$createdDb = $null
+if (-not $IdentityConnectionString) {
+    $createdDb = 'eShopSmoke_' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+    $IdentityConnectionString = "Data Source=(LocalDb)\MSSQLLocalDB; Initial Catalog=$createdDb; Integrated Security=True"
+}
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../../../../../..')).Path
@@ -123,12 +133,20 @@ try {
     $bad = Check POST 'Account/Login' @(200) -session $c2 `
         -form @{ __RequestVerificationToken = (Get-Token $login); Email = $email; Password = 'Wrong!Pass1' }
     if (-not $bad -or $bad.Content -notmatch 'Invalid login attempt') { $script:failures++; Write-Host 'Bad password not rejected: FAIL' }
+    if ($LegacyUserEmail) {
+        $d = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+        $login = Check GET 'Account/Login' @(200) -session $d
+        Check POST 'Account/Login' @(200) -session $d -finalUri '^/Catalog$|^/$' `
+            -form @{ __RequestVerificationToken = (Get-Token $login); Email = $LegacyUserEmail; Password = $LegacyUserPassword } | Out-Null
+        $ui = Check GET 'UserInfo' @(200) -session $d -finalUri '^/UserInfo$'
+        if (-not $ui -or $ui.Content -notmatch [regex]::Escape($LegacyUserEmail)) { $script:failures++; Write-Host 'UserInfo does not show the legacy user: FAIL' }
+    }
 }
 finally {
     Stop-Process -Id $procId -ErrorAction SilentlyContinue
-    if ($IdentityConnectionString -match 'eShopSmokeIdentity' -and (Get-Command sqlcmd -ErrorAction SilentlyContinue)) {
+    if ($createdDb -and (Get-Command sqlcmd -ErrorAction SilentlyContinue)) {
         Start-Sleep -Seconds 1
-        sqlcmd -S '(localdb)\MSSQLLocalDB' -Q "IF DB_ID('eShopSmokeIdentity') IS NOT NULL BEGIN ALTER DATABASE eShopSmokeIdentity SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE eShopSmokeIdentity END" | Out-Null
+        sqlcmd -S '(localdb)\MSSQLLocalDB' -Q "IF DB_ID('$createdDb') IS NOT NULL BEGIN ALTER DATABASE [$createdDb] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$createdDb] END" | Out-Null
     }
 }
 

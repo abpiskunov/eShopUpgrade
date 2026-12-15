@@ -10,14 +10,19 @@ Wave 2 is closed. eShopLegacyMVC has no OWIN, `Microsoft.AspNet.*`, `System.Web`
 - External-login `ChallengeResult` code was dropped: the original configured no external providers.
 - Views use tag helpers (antiforgery token is automatic); `_LoginPartial` posts `LogOff` with a token. jQuery validation scripts load from `wwwroot/Scripts`.
 
-## Identity database (decision for the spec's "no schema changes")
-The original app let EF6 create the Identity 2 database (`IdentityDBContext` connection, LocalDB) on first use. The port does the same: `Database.EnsureCreated()` at startup creates the ASP.NET Core Identity schema only when the database has no tables (failures are logged, not fatal). It does not migrate or alter an existing Identity 2 database: the Core schema needs `Normalized*`, `ConcurrencyStamp` and `LockoutEnd` columns that Identity 2 tables lack. Pointing the app at a database already created by the legacy app needs either a fresh database or an additive migration, which is a decision for a person. Password hashes are compatible: Core's `PasswordHasher` verifies Identity V2 hashes, so existing passwords keep working once the rows are in a Core schema.
+## Identity database (the spec forbids schema changes)
+The original app let EF6 create the Identity 2 database (`IdentityDBContext` connection, LocalDB) on first use. The EF Core model in `Models/IdentityModels.cs` is mapped onto the existing Identity 2 tables, so a database created by the legacy app works unchanged:
+- `LockoutEnd` maps to `LockoutEndDateUtc` (`datetime`, UTC) through a value converter.
+- `NormalizedUserName`, `NormalizedEmail`, `NormalizedName` and `ConcurrencyStamp` are not mapped (Identity 2 has no such columns). `ApplicationUserStore` and `ApplicationRoleStore` look up by `UserName`, `Email` and `Name`; SQL Server's case-insensitive collation preserves the old matching.
+- `ProviderDisplayName` is not mapped; the token and passkey entities are ignored (Identity 2 has no such tables and the app uses neither).
+- `EnsureCreated()` at startup creates the same Identity 2-shaped tables only when the database has none. It never alters an existing database.
+Password hashes: Core's `PasswordHasher` verifies Identity V2 hashes; this was tested with a V2 hash in a legacy-shaped database (see the smoke runs below). Limits: external logins and roles are mapped but untested; two-factor, phone and password-reset token flows need the missing token table and are not supported (they were never used).
 
 ## Running the smoke check
 ```powershell
-pwsh .github/upgrades/scenarios/dotnet-version-upgrade/by-task/tsk-01m9vyth4tqbmx3y9wyrtekzs3/smoke-routes.ps1 [-Port 5199] [-NoBuild] [-IdentityConnectionString <conn>]
+pwsh .github/upgrades/scenarios/dotnet-version-upgrade/by-task/tsk-01m9vyth4tqbmx3y9wyrtekzs3/smoke-routes.ps1 [-Port 5199] [-NoBuild] [-IdentityConnectionString <conn>] [-LegacyUserEmail <e> -LegacyUserPassword <p>]
 ```
-It builds, starts the app (`UseMockData=true`, temp `Files__BasePath`, Identity on a throwaway LocalDB database `eShopSmokeIdentity` that is dropped afterwards), and checks every catalog, API, session, document route plus: anonymous UserInfo redirects to login, GET Login and Register, register (signs in), UserInfo shows the email, LogOff, UserInfo redirects again, login, and a rejected wrong password. It needs LocalDB or SQL Server; pass `-IdentityConnectionString` otherwise. It supersedes the step 0 script.
+It builds, starts the app (`UseMockData=true`, temp `Files__BasePath`), and checks every catalog, API, session and document route plus: anonymous UserInfo redirects to login, GET Login and Register, register (signs in), UserInfo shows the email, LogOff, UserInfo redirects again, login, a rejected wrong password and, when given, login of a pre-existing legacy user. Without `-IdentityConnectionString` it creates a uniquely named LocalDB database (`eShopSmoke_<guid>`) and drops only that one; a connection string you supply is never dropped. It needs LocalDB or SQL Server.
 
 ## Windows-only parts
 `FileService` impersonation (`WindowsIdentity.RunImpersonated`, `LogonUser`, guarded by `OperatingSystem.IsWindows()`), `MsmqNewItemQueue` (`NullNewItemQueue` elsewhere), and LocalDB for the default connection strings. Transitive `System.Drawing.Common` 4.7.0 (NU1904) comes from `MSMQ.Messaging` and predates this step.
