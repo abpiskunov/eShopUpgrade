@@ -1,12 +1,18 @@
 ﻿using System.ComponentModel.DataAnnotations.Schema;
 using System.Data.Entity;
 using System.Data.Entity.ModelConfiguration;
+using eShopLegacyMVC.Models.Infrastructure;
 
 namespace eShopLegacyMVC.Models
 {
+    [DbConfigurationType(typeof(CatalogDbConfiguration))]
     public class CatalogDBContext : DbContext
     {
-        public CatalogDBContext() : base("name=CatalogDBContext")
+        public CatalogDBContext() : base("CatalogDBContext")
+        {
+        }
+
+        public CatalogDBContext(string nameOrConnectionString) : base(nameOrConnectionString)
         {
         }
 

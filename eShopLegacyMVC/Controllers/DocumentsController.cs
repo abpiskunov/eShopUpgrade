@@ -1,24 +1,37 @@
-﻿using eShopLegacyMVC.Services;
-using System.Web;
-using System.Web.Mvc;
+using eShopLegacyMVC.Services;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.StaticFiles;
 
 namespace eShopLegacyMVC.Controllers
 {
     public class DocumentsController : Controller
     {
+        private static readonly FileExtensionContentTypeProvider contentTypeProvider = new FileExtensionContentTypeProvider();
+
+        private readonly FileService fileService;
+
+        public DocumentsController(FileService fileService)
+        {
+            this.fileService = fileService;
+        }
+
         // GET: Files
         public ActionResult Index()
         {
-            var files = FileService.Create().ListFiles();
+            var files = fileService.ListFiles();
             return View(files);
         }
 
-        [OutputCache(VaryByParam = "filename", Duration = int.MaxValue)]
+        [ResponseCache(VaryByQueryKeys = new[] { "filename" }, Duration = int.MaxValue)]
         public FileResult Download(string filename)
         {
-            var fileService = FileService.Create();
             var file = fileService.DownloadFile(filename);
-            FileContentResult fc = new FileContentResult(file, MimeMapping.GetMimeMapping(filename));
+            if (!contentTypeProvider.TryGetContentType(filename, out var contentType))
+            {
+                contentType = "application/octet-stream";
+            }
+
+            FileContentResult fc = new FileContentResult(file, contentType);
             fc.FileDownloadName = filename;
             return fc;
         }
@@ -31,8 +44,7 @@ namespace eShopLegacyMVC.Controllers
         [HttpPost]
         public ActionResult UploadDocument()
         {
-            var fileService = FileService.Create();
-            fileService.UploadFile(Request.Files);
+            fileService.UploadFile(Request.Form.Files);
             return RedirectToAction("Index");
         }
     }

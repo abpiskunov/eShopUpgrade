@@ -1,13 +1,11 @@
-﻿@using Microsoft.AspNet.Identity
-@if (Request.IsAuthenticated)
+@* STUB:api OWIN Identity | replacement: ASP.NET Core Identity | task: tsk_01M9VYTH4TQBMX3Y9WYRTEKZS2 - the Identity port revisits this partial *@
+@if (User.Identity?.IsAuthenticated == true)
 {
     using (Html.BeginForm("LogOff", "Account", FormMethod.Post, new { id = "logoutForm", @class = "navbar-right" }))
     {
-        @Html.AntiForgeryToken()
-
         <ul class="nav navbar-nav navbar-right">
             <li>
-                Hello, @User.Identity.GetUserName()!
+                Hello, @User.Identity.Name!
             </li>
             <li><a href="javascript:document.getElementById('logoutForm').submit()">Log off</a></li>
         </ul>
@@ -20,4 +18,3 @@ else
         <li>@Html.ActionLink("Log in", "Login", "Account", routeValues: null, htmlAttributes: new { id = "loginLink" })</li>
     </ul>
 }
-
