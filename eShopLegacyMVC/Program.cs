@@ -37,7 +37,7 @@ if (!string.IsNullOrEmpty(builder.Configuration["ApplicationInsights:ConnectionS
 
 builder.Services.AddControllersWithViews()
     .AddJsonOptions(options => options.JsonSerializerOptions.PropertyNamingPolicy = null)
-    .AddXmlSerializerFormatters();
+    .AddXmlDataContractSerializerFormatters();
 
 // Web.config pinned both culture and UI culture to en-US
 builder.Services.Configure<RequestLocalizationOptions>(options =>

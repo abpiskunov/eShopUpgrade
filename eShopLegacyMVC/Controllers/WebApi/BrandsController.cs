@@ -1,4 +1,5 @@
 using eShopLegacyMVC.Services;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System.Collections.Generic;
 using System.Linq;
@@ -30,8 +31,15 @@ namespace eShopLegacyMVC.Controllers.WebApi
 
         // DELETE api/<controller>/5 or api/<controller>?id=5
         [HttpDelete("{id:int?}")]
-        public IActionResult Delete(int id)
+        public IActionResult Delete(int? id)
         {
+            if (id == null)
+            {
+                // Web API answered 405 with only GET allowed when DELETE had no id
+                Response.Headers.Allow = "GET";
+                return StatusCode(StatusCodes.Status405MethodNotAllowed);
+            }
+
             var brandToDelete = _service.GetCatalogBrands().FirstOrDefault(x => x.Id == id);
             if (brandToDelete == null)
             {
