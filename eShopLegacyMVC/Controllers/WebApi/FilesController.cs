@@ -18,7 +18,9 @@ namespace eShopLegacyMVC.Controllers.WebApi
         }
 
         // GET api/<controller>
+        // Legacy api/{controller}/{id} routing accepted a surplus id for this parameterless action.
         [HttpGet]
+        [HttpGet("{id}")]
         public IActionResult Get()
         {
             var brands = _service.GetCatalogBrands()

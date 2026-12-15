@@ -74,6 +74,7 @@ try {
     Check GET 'api/brands' @(200) | Out-Null
     Check GET 'api' @(200) | Out-Null
     Check GET 'api/files' @(200) | Out-Null
+    Check GET 'api/files/1' @(200) | Out-Null
 
     $s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
     $page = Check GET 'AspNetSession' @(200) -session $s
@@ -82,6 +83,8 @@ try {
     Check POST 'AspNetSession/Index' @(200) -form @{ __RequestVerificationToken = $token; Message = 'hello' } -session $s | Out-Null
     Check GET 'Documents' @(200) | Out-Null
     Check GET 'Documents/Upload' @(200) | Out-Null
+    $dl = Check GET 'Documents/Download?filename=sample.txt' @(200)
+    if (-not $dl -or "$($dl.Content)".Trim() -ne 'hello') { $script:failures++; Write-Host 'Download content mismatch: FAIL' }
     Check POST 'Documents/UploadDocument' @(200) -form @{ file = Get-Item $uploadSource } -finalUri '^/Documents$' | Out-Null
     # Account routes are stubbed until the Identity task: the challenge redirects to /Account/Login, which 404s for now.
     Check GET 'UserInfo' @(200, 404) -finalUri '^/Account/Login$' | Out-Null

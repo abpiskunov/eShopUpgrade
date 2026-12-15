@@ -33,6 +33,7 @@ builder.Services.AddControllersWithViews()
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession();
+builder.Services.AddResponseCaching();
 // Application Insights throws at startup without a connection string, so enable it only when configured.
 if (!string.IsNullOrWhiteSpace(builder.Configuration["ApplicationInsights:ConnectionString"])
     || !string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
@@ -73,6 +74,7 @@ app.UseStaticFiles();
 app.UseRouting();
 
 app.UseSession();
+app.UseResponseCaching();
 
 // Tracks the machine name and the start time for the session inside the current session.
 app.Use(async (context, next) =>
