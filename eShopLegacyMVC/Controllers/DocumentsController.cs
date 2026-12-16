@@ -1,26 +1,39 @@
-﻿using eShopLegacyMVC.Services;
-using System.Web;
-using System.Web.Mvc;
+using eShopLegacyMVC.Services;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OutputCaching;
+using Microsoft.AspNetCore.StaticFiles;
+using System.Threading.Tasks;
 
 namespace eShopLegacyMVC.Controllers
 {
     public class DocumentsController : Controller
     {
+        private static readonly FileExtensionContentTypeProvider ContentTypes = new FileExtensionContentTypeProvider();
+
+        private readonly FileService fileService;
+
+        public DocumentsController(FileService fileService)
+        {
+            this.fileService = fileService;
+        }
+
         // GET: Files
         public ActionResult Index()
         {
-            var files = FileService.Create().ListFiles();
+            var files = fileService.ListFiles();
             return View(files);
         }
 
-        [OutputCache(VaryByParam = "filename", Duration = int.MaxValue)]
-        public FileResult Download(string filename)
+        [OutputCache(PolicyName = "DocumentDownload")]
+        public IActionResult Download(string filename)
         {
-            var fileService = FileService.Create();
             var file = fileService.DownloadFile(filename);
-            FileContentResult fc = new FileContentResult(file, MimeMapping.GetMimeMapping(filename));
-            fc.FileDownloadName = filename;
-            return fc;
+            if (!ContentTypes.TryGetContentType(filename, out var contentType))
+            {
+                contentType = "application/octet-stream";
+            }
+
+            return File(file, contentType, filename);
         }
 
         public ActionResult Upload()
@@ -29,10 +42,9 @@ namespace eShopLegacyMVC.Controllers
         }
 
         [HttpPost]
-        public ActionResult UploadDocument()
+        public async Task<ActionResult> UploadDocument()
         {
-            var fileService = FileService.Create();
-            fileService.UploadFile(Request.Files);
+            await fileService.UploadFileAsync(Request.Form.Files);
             return RedirectToAction("Index");
         }
     }

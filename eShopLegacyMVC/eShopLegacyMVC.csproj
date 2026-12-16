@@ -26,18 +26,4 @@
     <None Update="Setup\**" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- STUB:port Task3-api-documents-session | remove when ported -->
-  <ItemGroup>
-    <Compile Remove="Controllers\WebApi\**" />
-    <Compile Remove="Controllers\Api\**" />
-    <Compile Remove="Controllers\DocumentsController.cs" />
-    <Compile Remove="Controllers\AspNetSessionController.cs" />
-    <Compile Remove="Services\FileService.cs" />
-    <Compile Remove="Services\FileServiceConfiguration.cs" />
-    <Content Remove="Views\Documents\**" />
-    <Content Remove="Views\AspNetSession\**" />
-    <None Include="Views\Documents\**" />
-    <None Include="Views\AspNetSession\**" />
-  </ItemGroup>
-
 </Project>
