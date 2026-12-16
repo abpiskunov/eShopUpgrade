@@ -1,12 +1,20 @@
-﻿using System.ComponentModel.DataAnnotations.Schema;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Data.Entity;
 using System.Data.Entity.ModelConfiguration;
+using eShopLegacyMVC.Models.Infrastructure;
 
 namespace eShopLegacyMVC.Models
 {
+    [DbConfigurationType(typeof(CatalogDbConfiguration))]
     public class CatalogDBContext : DbContext
     {
-        public CatalogDBContext() : base("name=CatalogDBContext")
+        public const string DefaultConnectionString = "Data Source=(localdb)\\MSSQLLocalDB; Initial Catalog=Microsoft.eShopOnContainers.Services.CatalogDb; Integrated Security=True; MultipleActiveResultSets=True; TrustServerCertificate=True";
+
+        public CatalogDBContext() : this(DefaultConnectionString)
+        {
+        }
+
+        public CatalogDBContext(string connectionString) : base(connectionString)
         {
         }
 
