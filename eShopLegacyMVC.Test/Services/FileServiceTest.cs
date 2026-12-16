@@ -1,9 +1,10 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Web;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Options;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Moq;
 using eShopLegacyMVC.Services;
 
 namespace eShopLegacyMVC.Test.Services
@@ -39,7 +40,7 @@ namespace eShopLegacyMVC.Test.Services
                 ServiceAccountPassword = string.Empty
             };
 
-            _service = new FileService(_configuration);
+            _service = new FileService(Options.Create(_configuration));
         }
 
         [TestCleanup]
@@ -60,7 +61,7 @@ namespace eShopLegacyMVC.Test.Services
         public void Constructor_NullConfiguration_ThrowsArgumentNullException()
         {
             // Act & Assert
-            Assert.ThrowsException<ArgumentNullException>(() => new FileService(null));
+            Assert.ThrowsExactly<ArgumentNullException>(() => new FileService(null));
         }
 
         [TestMethod]
@@ -102,31 +103,30 @@ namespace eShopLegacyMVC.Test.Services
             string nonExistingFile = "non_existing_file.txt";
 
             // Act & Assert
-            Assert.ThrowsException<FileNotFoundException>(() => _service.DownloadFile(nonExistingFile));
-        }        [TestMethod]
-        public void UploadFile_WithHttpFilesCollection_DoesNotThrow()
+            Assert.ThrowsExactly<FileNotFoundException>(() => _service.DownloadFile(nonExistingFile));
+        }
+
+        [TestMethod]
+        public async Task UploadFile_WithHttpFilesCollection_DoesNotThrow()
         {
             // Arrange
-            var mockHttpFileCollection = new Mock<HttpFileCollectionBase>();
-            var mockHttpPostedFile = new Mock<HttpPostedFileBase>();
-            
-            mockHttpPostedFile.Setup(f => f.FileName).Returns("test.txt");
-            mockHttpPostedFile.Setup(f => f.InputStream).Returns(new MemoryStream(new byte[] { 0x01, 0x02, 0x03 }));
-            mockHttpFileCollection.Setup(f => f.Count).Returns(1);
-            mockHttpFileCollection.Setup(f => f[0]).Returns(mockHttpPostedFile.Object);
-            mockHttpFileCollection.Setup(f => f[It.IsAny<int>()]).Returns(mockHttpPostedFile.Object);
-            
+            var content = new byte[] { 0x01, 0x02, 0x03 };
+            var files = new FormFileCollection
+            {
+                new FormFile(new MemoryStream(content), 0, content.Length, "files", "test.txt")
+            };
+
             // Act & Assert - should not throw any exceptions
             try
             {
-                _service.UploadFile(mockHttpFileCollection.Object);
-                // If we get here, the test passed
-                Assert.IsTrue(true);
+                await _service.UploadFileAsync(files);
             }
             catch (Exception ex)
             {
                 Assert.Fail($"Expected no exception, but got: {ex.Message}");
             }
+
+            CollectionAssert.AreEqual(content, File.ReadAllBytes(Path.Combine(_testBasePath, "test.txt")));
         }
     }
 }
