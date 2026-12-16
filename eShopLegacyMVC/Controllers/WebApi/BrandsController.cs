@@ -38,17 +38,18 @@ namespace eShopLegacyMVC.Controllers.WebApi
         {
             id = null;
             string raw;
-            if (Request.Query.TryGetValue("id", out var q)) raw = q.ToString().Split(',')[0];
+            if (Request.Query.TryGetValue("id", out var q)) raw = q[0];
             else if (!string.IsNullOrEmpty(routeId)) raw = routeId;
             else return true;
 
             if (string.IsNullOrWhiteSpace(raw)) return false;
+            var converter = TypeDescriptor.GetConverter(typeof(int));
             try
             {
-                id = (int)TypeDescriptor.GetConverter(typeof(int)).ConvertFromInvariantString(raw.Trim());
+                id = (int)converter.ConvertFromInvariantString(raw.Trim());
                 return true;
             }
-            catch (Exception)
+            catch (Exception ex) when (ex is ArgumentException || ex is FormatException || ex is OverflowException)
             {
                 return false;
             }
