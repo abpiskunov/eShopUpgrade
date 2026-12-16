@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using log4net;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 
 namespace eShopLegacyMVC.Infrastructure
 {
@@ -79,7 +80,7 @@ namespace eShopLegacyMVC.Infrastructure
 
         public WebRequestInfo(HttpContext context)
         {
-            rawUrl = context.Request.Path + context.Request.QueryString.ToString();
+            rawUrl = context.Features.Get<IHttpRequestFeature>()?.RawTarget ?? (context.Request.Path + context.Request.QueryString.ToString());
             userAgent = context.Request.Headers.UserAgent.ToString();
         }
 

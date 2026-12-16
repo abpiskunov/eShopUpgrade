@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Reflection;
+using System.Globalization;
+using Microsoft.AspNetCore.Localization;
 using System.Data.Entity;
 using eShopLegacyMVC.Infrastructure;
 using eShopLegacyMVC.Models;
@@ -48,6 +50,13 @@ if (!useMockData)
 }
 
 app.UseStaticFiles();
+app.UseRequestLocalization(new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new RequestCulture("en-US"),
+    SupportedCultures = new[] { new CultureInfo("en-US") },
+    SupportedUICultures = new[] { new CultureInfo("en-US") },
+    RequestCultureProviders = new IRequestCultureProvider[0]
+});
 app.UseRouting();
 app.UseSession();
 app.UseMiddleware<SessionStartMiddleware>();

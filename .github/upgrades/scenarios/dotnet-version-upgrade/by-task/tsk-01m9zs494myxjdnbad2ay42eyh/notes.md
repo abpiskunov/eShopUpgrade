@@ -5,7 +5,9 @@
 - `Task2-identity`: Startup.cs, App_Start/Startup.Auth.cs, IdentityConfig.cs, Models/IdentityModels.cs, AccountViewModels.cs, AccountController, UserInfoController, WeatherService, Views/Account, Views/UserInfo, `_LoginPartial`, `Lockout`. `_Layout.cshtml` has `@* STUB:port Task2-identity *@` where `_LoginPartial` was rendered.
 - `Task3-api-documents-session`: Controllers/WebApi, Controllers/Api, DocumentsController, AspNetSessionController, FileService, FileServiceConfiguration, Views/Documents, Views/AspNetSession.
 
-Mechanism: `<Compile Remove>` for code, `<Content Remove>` plus `<None Include>` for `.cshtml`. Verified: the build has no errors, and `GET /Account/Login` returns 404 at runtime (the views are not compiled in).
+Mechanism: `<Compile Remove>` for code, `<Content Remove>` plus `<None Include>` for `.cshtml`. Verified by build (no errors although excluded views use System.Web) and by inspecting the `RazorCompiledItemAttribute` metadata of the built assembly: only the Catalog and Shared views are compiled in. (A 404 on `/Account/Login` alone would only prove the endpoint is absent.)
+
+Known limitation: the three `dbo.*.Sequence.sql` scripts start with a fixed `USE` of the default catalog, so a connection string pointing at a different database cannot be seeded. This is unchanged from the original.
 
 When porting, delete the matching `ItemGroup` entries and restore the layout call. Notes for later tasks:
 
