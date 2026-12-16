@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net472;net10.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>eShopLegacy</RootNamespace>
     <AssemblyName>eShopLegacy.Common</AssemblyName>
     <LangVersion>latest</LangVersion>
@@ -10,11 +10,6 @@
 
   <ItemGroup>
     <PackageReference Include="EntityFramework" Version="6.5.2" />
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
-    <Reference Include="System.ComponentModel.DataAnnotations" />
-    <Reference Include="System.Web.Extensions" />
   </ItemGroup>
 
   <ItemGroup>
