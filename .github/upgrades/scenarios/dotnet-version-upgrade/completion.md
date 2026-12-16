@@ -58,11 +58,11 @@ All are fixed; there are no exceptions. Evidence from the merged head:
 |---|---|---|
 | Project.0001 (SDK-style) | all 4 | Each csproj starts with `<Project Sdk="Microsoft.NET.Sdk">` (`.Web` for MVC); no `packages.config`. |
 | Project.0002 (target framework) | all 4 | Each csproj has `<TargetFramework>net10.0</TargetFramework>`. |
-| Api.0001 (binary incompatible) | Common, Utilities, MVC | Clean build, 0 errors, 0 warnings; remaining `System.Web` use in `WebHelper.cs` resolves via SystemWebAdapters 2.3.0. |
+| Api.0001 (binary incompatible) | Common, MVC, Test | Clean solution build, 0 errors, 0 warnings, covers all three projects. Separately, Utilities `WebHelper.cs` still uses `System.Web` through SystemWebAdapters 2.3.0 (a compatibility note, not an Api.0001 finding). |
 | NuGet.0001 (incompatible packages) | MVC | `eShopLegacyMVC.csproj` references only EntityFramework 6.5.2 and log4net 3.6.0. The OWIN, Autofac, WebApi, Identity.Owin, Web.Optimization and ApplicationInsights packages are gone; jQuery 3.7.1 and jQuery.Validation 1.21.0 are vendored in `wwwroot/Scripts`. |
-| NuGet.0003 (included in framework) | MVC, Test | The SDK-style `eShopLegacyMVC.csproj` and `eShopLegacyMVC.Test.csproj` list only the packages above and MSTest 4.5.3 and Moq 4.20.72. None of the 18 flagged packages remain. |
+| NuGet.0003 (included in framework) | MVC, Test | The SDK-style `eShopLegacyMVC.csproj` and `eShopLegacyMVC.Test.csproj` list only the packages above and MSTest 4.5.3 and Moq 4.20.72. None of the 18 flagged package-reference locations remain. |
 | NuGet.0004 (vulnerable packages) | MVC | log4net 3.6.0 (>= 3.3.0); jQuery 3.7.1; jQuery.Validation 1.21.0; no Newtonsoft.Json or `Microsoft.AspNet.Identity.Owin` reference. |
-| Binding.0006 (manual redirects) | MVC, Test | `eShopLegacyMVC/Web.config` and `eShopLegacyMVC.Test/app.config` no longer exist (`git ls-files` shows no `Web.config` or Test `app.config`); SDK projects auto-generate redirects. |
+| Binding.0006 (manual redirects) | MVC, Test | `eShopLegacyMVC/Web.config` and `eShopLegacyMVC.Test/app.config` no longer exist (`git ls-files` shows no `Web.config` or Test `app.config`), so no manual redirects remain. |
 | Feature.0001 (bundling) | MVC | `Views/Shared/_Layout.cshtml` and `_ValidationScriptsPartial.cshtml` use static `<script>`/`<link>` tags; no `System.Web.Optimization`. |
 | Feature.0002 (route registration) | MVC | `Program.cs`: `MapControllers()` and `MapControllerRoute(...)`. |
 | Feature.0003 (global filters) | MVC | `Program.cs`: `AddControllersWithViews(options => options.Filters.Add<GlobalExceptionFilter>())`. |
