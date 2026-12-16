@@ -41,22 +41,15 @@ namespace eShopLegacyMVC.Services
             });
         }
 
-        public async Task UploadFileAsync(IFormFileCollection files)
+        public Task UploadFileAsync(IFormFileCollection files)
         {
-            // Async I/O cannot run under RunImpersonated's synchronous callback, so buffer the uploads first.
-            var buffered = new List<(string Name, byte[] Content)>();
-            foreach (var file in files)
+            return RunAsync(async () =>
             {
-                using var ms = new MemoryStream();
-                await file.CopyToAsync(ms);
-                buffered.Add((Path.GetFileName(file.FileName), ms.ToArray()));
-            }
-
-            Run(() =>
-            {
-                foreach (var (name, content) in buffered)
+                foreach (var file in files)
                 {
-                    File.WriteAllBytes(Path.Combine(configuration.BasePath, name), content);
+                    var path = Path.Combine(configuration.BasePath, Path.GetFileName(file.FileName));
+                    using var fs = File.Create(path);
+                    await file.CopyToAsync(fs);
                 }
 
                 return 0;
@@ -79,13 +72,34 @@ namespace eShopLegacyMVC.Services
             return RunAsServiceAccount(action);
         }
 
+        private Task<T> RunAsync<T>(Func<Task<T>> action)
+        {
+            if (string.IsNullOrEmpty(configuration.ServiceAccountUsername))
+            {
+                return action();
+            }
+
+            if (!OperatingSystem.IsWindows())
+            {
+                throw new PlatformNotSupportedException("Service account impersonation is only supported on Windows.");
+            }
+
+            return RunAsServiceAccountAsync(action);
+        }
+
+        [SupportedOSPlatform("windows")]
+        private async Task<T> RunAsServiceAccountAsync<T>(Func<Task<T>> action)
+        {
+            using var token = GetAuthToken(configuration.ServiceAccountUsername, configuration.ServiceAccountDomain, configuration.ServiceAccountPassword);
+            return await WindowsIdentity.RunImpersonatedAsync(token, action);
+        }
+
         [SupportedOSPlatform("windows")]
         private T RunAsServiceAccount<T>(Func<T> action)
         {
             using var token = GetAuthToken(configuration.ServiceAccountUsername, configuration.ServiceAccountDomain, configuration.ServiceAccountPassword);
             return WindowsIdentity.RunImpersonated(token, action);
         }
-
         [SupportedOSPlatform("windows")]
         private SafeAccessTokenHandle GetAuthToken(string username, string domain, string password)
         {
