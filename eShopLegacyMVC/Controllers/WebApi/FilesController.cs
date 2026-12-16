@@ -17,8 +17,8 @@ namespace eShopLegacyMVC.Controllers.WebApi
         }
 
         // GET api/<controller>
-        [HttpGet]
-        public IActionResult Get()
+        [HttpGet("{id?}")]
+        public IActionResult Get(string id = null)
         {
             var brands = _service.GetCatalogBrands()
                 .Select(b => new BrandDTO
