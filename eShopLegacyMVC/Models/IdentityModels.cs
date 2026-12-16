@@ -1,24 +1,33 @@
-﻿using Microsoft.AspNet.Identity;
-using Microsoft.AspNet.Identity.EntityFramework;
-using System.IO;
-using System.Net;
-using System.Security.Claims;
-using System.Threading.Tasks;
+using System;
+using System.ComponentModel.DataAnnotations.Schema;
+using System.Data.Entity;
+using System.Data.Entity.Infrastructure.Annotations;
+using System.Net.Http;
+using Microsoft.Extensions.Configuration;
 
 namespace eShopLegacyMVC.Models
 {
-    public class ApplicationUser : IdentityUser
+    // POCO over the ASP.NET Identity 2 AspNetUsers table.
+    public class ApplicationUser
     {
-        public async Task<ClaimsIdentity> GenerateUserIdentityAsync(UserManager<ApplicationUser> manager)
-        {
-            // Note the authenticationType must match the one defined in CookieAuthenticationOptions.AuthenticationType
-            var userIdentity = await manager.CreateIdentityAsync(this, DefaultAuthenticationTypes.ApplicationCookie);
-            // Add custom user claims here
-            return userIdentity;
-        }
+        private static readonly HttpClient ZipCodeClient = new HttpClient();
 
-        private int? _zipCode = null; 
+        public string Id { get; set; } = Guid.NewGuid().ToString();
+        public string UserName { get; set; }
+        public string Email { get; set; }
+        public bool EmailConfirmed { get; set; }
+        public string PasswordHash { get; set; }
+        public string SecurityStamp { get; set; }
+        public string PhoneNumber { get; set; }
+        public bool PhoneNumberConfirmed { get; set; }
+        public bool TwoFactorEnabled { get; set; }
+        public DateTime? LockoutEndDateUtc { get; set; }
+        public bool LockoutEnabled { get; set; }
+        public int AccessFailedCount { get; set; }
 
+        private int? _zipCode = null;
+
+        [NotMapped]
         public int? ZipCode
         {
             get
@@ -26,33 +35,96 @@ namespace eShopLegacyMVC.Models
                 if (_zipCode is null)
                 {
                     var uri = string.Format("http://10.0.0.42/UserLookup.svc/zipCode?id={0}", Id);
-                    var req = HttpWebRequest.Create(uri) as HttpWebRequest;
-                    req.Method = "GET";
-                    req.ServicePoint.Expect100Continue = false;
-
-                    var response = req.GetResponse();
-                    var responseStream = response.GetResponseStream();
-                    using (var reader = new StreamReader(responseStream))
-                    {
-                        var zipCode = reader.ReadToEnd();
-                        _zipCode = int.Parse(zipCode);
-                    }
+                    var zipCode = ZipCodeClient.GetStringAsync(uri).GetAwaiter().GetResult();
+                    _zipCode = int.Parse(zipCode);
                 }
                 return _zipCode;
             }
         }
     }
 
-    public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
+    public class IdentityRoleRow
     {
-        public ApplicationDbContext()
-            : base("IdentityDBContext", throwIfV1Schema: false)
+        public string Id { get; set; }
+        public string Name { get; set; }
+    }
+
+    public class IdentityUserRoleRow
+    {
+        public string UserId { get; set; }
+        public string RoleId { get; set; }
+    }
+
+    public class IdentityUserClaimRow
+    {
+        public int Id { get; set; }
+        public string UserId { get; set; }
+        public string ClaimType { get; set; }
+        public string ClaimValue { get; set; }
+    }
+
+    public class IdentityUserLoginRow
+    {
+        public string LoginProvider { get; set; }
+        public string ProviderKey { get; set; }
+        public string UserId { get; set; }
+    }
+
+    // EF6 context mapped to the Identity 2 schema, so existing users and password hashes keep working.
+    [DbConfigurationType(typeof(CatalogDBConfiguration))]
+    public class ApplicationDbContext : DbContext
+    {
+        static ApplicationDbContext()
+        {
+            Database.SetInitializer(new CreateIfMissingInitializer());
+        }
+
+        public ApplicationDbContext(IConfiguration configuration)
+            : base(configuration.GetConnectionString("IdentityDBContext"))
         {
         }
 
-        public static ApplicationDbContext Create()
+        public DbSet<ApplicationUser> Users { get; set; }
+        public DbSet<IdentityRoleRow> Roles { get; set; }
+
+        protected override void OnModelCreating(DbModelBuilder modelBuilder)
         {
-            return new ApplicationDbContext();
+            var user = modelBuilder.Entity<ApplicationUser>().ToTable("AspNetUsers");
+            user.HasKey(u => u.Id);
+            user.Property(u => u.Id).HasMaxLength(128);
+            user.Property(u => u.UserName).IsRequired().HasMaxLength(256)
+                .HasColumnAnnotation("Index", new IndexAnnotation(
+                    new IndexAttribute("UserNameIndex") { IsUnique = true }));
+            user.Property(u => u.Email).HasMaxLength(256);
+
+            var role = modelBuilder.Entity<IdentityRoleRow>().ToTable("AspNetRoles");
+            role.HasKey(r => r.Id);
+            role.Property(r => r.Id).HasMaxLength(128);
+            role.Property(r => r.Name).IsRequired().HasMaxLength(256)
+                .HasColumnAnnotation("Index", new IndexAnnotation(
+                    new IndexAttribute("RoleNameIndex") { IsUnique = true }));
+
+            var userRole = modelBuilder.Entity<IdentityUserRoleRow>().ToTable("AspNetUserRoles");
+            userRole.HasKey(r => new { r.UserId, r.RoleId });
+
+            var claim = modelBuilder.Entity<IdentityUserClaimRow>().ToTable("AspNetUserClaims");
+            claim.HasKey(c => c.Id);
+
+            var login = modelBuilder.Entity<IdentityUserLoginRow>().ToTable("AspNetUserLogins");
+            login.HasKey(l => new { l.LoginProvider, l.ProviderKey, l.UserId });
+        }
+
+        // Creates the schema when the database is missing. An existing Identity 2 database is used as is,
+        // without the model-compatibility check, because its __MigrationHistory hash comes from the old context.
+        private class CreateIfMissingInitializer : IDatabaseInitializer<ApplicationDbContext>
+        {
+            public void InitializeDatabase(ApplicationDbContext context)
+            {
+                if (!context.Database.Exists())
+                {
+                    context.Database.Create();
+                }
+            }
         }
     }
 }

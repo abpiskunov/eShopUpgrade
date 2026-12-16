@@ -11,6 +11,8 @@ using eShopLegacyMVC.Services;
 using log4net;
 using log4net.Config;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Identity;
+using eShopLegacyMVC.Models.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -41,6 +43,29 @@ builder.Services.AddScoped<CatalogDBInitializer>();
 builder.Services.AddSingleton<CatalogItemHiLoGenerator>();
 builder.Services.AddSingleton<ICatalogItemQueue, InMemoryCatalogItemQueue>();
 
+builder.Services.AddScoped<ApplicationDbContext>();
+builder.Services.AddIdentityCore<ApplicationUser>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        options.User.AllowedUserNameCharacters = string.Empty;
+        options.Password.RequiredLength = 6;
+        options.Password.RequireNonAlphanumeric = true;
+        options.Password.RequireDigit = true;
+        options.Password.RequireLowercase = true;
+        options.Password.RequireUppercase = true;
+        options.Lockout.AllowedForNewUsers = true;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+        options.Lockout.MaxFailedAccessAttempts = 5;
+    })
+    .AddUserStore<ApplicationUserStore>()
+    .AddSignInManager();
+
+// Existing Identity 2 hashes verify and are upgraded to the Identity v3 format on the next successful sign-in.
+builder.Services.Configure<PasswordHasherOptions>(options => options.CompatibilityMode = PasswordHasherCompatibilityMode.IdentityV3);
+builder.Services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.FromMinutes(30));
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+builder.Services.ConfigureApplicationCookie(options => options.LoginPath = "/Account/Login");
+
 var app = builder.Build();
 
 if (!useMockData)
@@ -58,6 +83,8 @@ app.UseRequestLocalization(new RequestLocalizationOptions
     RequestCultureProviders = new IRequestCultureProvider[0]
 });
 app.UseRouting();
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseSession();
 app.UseMiddleware<SessionStartMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();

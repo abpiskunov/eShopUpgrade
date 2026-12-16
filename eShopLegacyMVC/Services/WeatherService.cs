@@ -1,8 +1,7 @@
-﻿using eShopLegacyMVC.Models;
-using Newtonsoft.Json;
+using eShopLegacyMVC.Models;
+using System.Net.Http;
 using System;
-using System.Net;
-using System.Text;
+using System.Text.Json;
 
 namespace eShopLegacyMVC.Services
 {
@@ -10,6 +9,7 @@ namespace eShopLegacyMVC.Services
     {
         const int DefaultZipCode = 98052;
         const string RequestFormatString = "http://api.weatherapi.com/v1/current.json?key={0}&q={1}&aqi=no";
+        private static readonly HttpClient Client = new HttpClient();
         private readonly string _apiKey;
 
         public WeatherService(string apiKey)
@@ -26,17 +26,14 @@ namespace eShopLegacyMVC.Services
 
         private int? GetTemperature(int zipCode, bool celsius)
         {
-            using (var client = new WebClient())
-            {
-                var data = client.DownloadData(string.Format(RequestFormatString, _apiKey, zipCode));
+            var data = Client.GetStringAsync(string.Format(RequestFormatString, _apiKey, zipCode)).GetAwaiter().GetResult();
 
-                if (data != null && data.Length > 0)
+            if (!string.IsNullOrEmpty(data))
+            {
+                using var doc = JsonDocument.Parse(data);
+                if (doc.RootElement.TryGetProperty("current", out var current))
                 {
-                    var weatherData = JsonConvert.DeserializeAnonymousType(Encoding.UTF8.GetString(data), new { Current = new { Temp_C = 0, Temp_F = 0 } });
-                    if (weatherData != null)
-                    {
-                        return celsius ? weatherData.Current.Temp_C : weatherData.Current.Temp_F;
-                    }
+                    return (int)current.GetProperty(celsius ? "temp_c" : "temp_f").GetDouble();
                 }
             }
 
