@@ -58,6 +58,7 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
         options.Lockout.MaxFailedAccessAttempts = 5;
     })
     .AddUserStore<ApplicationUserStore>()
+    .AddClaimsPrincipalFactory<ApplicationClaimsPrincipalFactory>()
     .AddSignInManager();
 
 // Existing Identity 2 hashes verify and are upgraded to the Identity v3 format on the next successful sign-in.

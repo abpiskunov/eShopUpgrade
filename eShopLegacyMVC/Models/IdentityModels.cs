@@ -53,6 +53,8 @@ namespace eShopLegacyMVC.Models
     {
         public string UserId { get; set; }
         public string RoleId { get; set; }
+        public ApplicationUser User { get; set; }
+        public IdentityRoleRow Role { get; set; }
     }
 
     public class IdentityUserClaimRow
@@ -61,6 +63,7 @@ namespace eShopLegacyMVC.Models
         public string UserId { get; set; }
         public string ClaimType { get; set; }
         public string ClaimValue { get; set; }
+        public ApplicationUser User { get; set; }
     }
 
     public class IdentityUserLoginRow
@@ -68,6 +71,7 @@ namespace eShopLegacyMVC.Models
         public string LoginProvider { get; set; }
         public string ProviderKey { get; set; }
         public string UserId { get; set; }
+        public ApplicationUser User { get; set; }
     }
 
     // EF6 context mapped to the Identity 2 schema, so existing users and password hashes keep working.
@@ -86,6 +90,8 @@ namespace eShopLegacyMVC.Models
 
         public DbSet<ApplicationUser> Users { get; set; }
         public DbSet<IdentityRoleRow> Roles { get; set; }
+        public DbSet<IdentityUserRoleRow> UserRoles { get; set; }
+        public DbSet<IdentityUserClaimRow> UserClaims { get; set; }
 
         protected override void OnModelCreating(DbModelBuilder modelBuilder)
         {
@@ -106,12 +112,16 @@ namespace eShopLegacyMVC.Models
 
             var userRole = modelBuilder.Entity<IdentityUserRoleRow>().ToTable("AspNetUserRoles");
             userRole.HasKey(r => new { r.UserId, r.RoleId });
+            userRole.HasRequired(r => r.User).WithMany().HasForeignKey(r => r.UserId);
+            userRole.HasRequired(r => r.Role).WithMany().HasForeignKey(r => r.RoleId);
 
             var claim = modelBuilder.Entity<IdentityUserClaimRow>().ToTable("AspNetUserClaims");
             claim.HasKey(c => c.Id);
+            claim.HasRequired(c => c.User).WithMany().HasForeignKey(c => c.UserId);
 
             var login = modelBuilder.Entity<IdentityUserLoginRow>().ToTable("AspNetUserLogins");
             login.HasKey(l => new { l.LoginProvider, l.ProviderKey, l.UserId });
+            login.HasRequired(l => l.User).WithMany().HasForeignKey(l => l.UserId);
         }
 
         // Creates the schema when the database is missing. An existing Identity 2 database is used as is,

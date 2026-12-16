@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Data.Entity;
+using System.Linq;
+using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
@@ -14,7 +17,9 @@ namespace eShopLegacyMVC.Models.Identity
         IUserSecurityStampStore<ApplicationUser>,
         IUserLockoutStore<ApplicationUser>,
         IUserPhoneNumberStore<ApplicationUser>,
-        IUserTwoFactorStore<ApplicationUser>
+        IUserTwoFactorStore<ApplicationUser>,
+        IUserRoleStore<ApplicationUser>,
+        IUserClaimStore<ApplicationUser>
     {
         private readonly ApplicationDbContext _db;
 
@@ -63,7 +68,7 @@ namespace eShopLegacyMVC.Models.Identity
             _db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
 
         public Task<ApplicationUser> FindByNameAsync(string normalizedUserName, CancellationToken ct) =>
-            _db.Users.FirstOrDefaultAsync(u => u.UserName == normalizedUserName, ct);
+            _db.Users.FirstOrDefaultAsync(u => u.UserName.ToUpper() == normalizedUserName.ToUpper(), ct);
 
         // IUserPasswordStore
         public Task SetPasswordHashAsync(ApplicationUser user, string passwordHash, CancellationToken ct) { user.PasswordHash = passwordHash; return Task.CompletedTask; }
@@ -76,7 +81,7 @@ namespace eShopLegacyMVC.Models.Identity
         public Task<bool> GetEmailConfirmedAsync(ApplicationUser user, CancellationToken ct) => Task.FromResult(user.EmailConfirmed);
         public Task SetEmailConfirmedAsync(ApplicationUser user, bool confirmed, CancellationToken ct) { user.EmailConfirmed = confirmed; return Task.CompletedTask; }
         public Task<ApplicationUser> FindByEmailAsync(string normalizedEmail, CancellationToken ct) =>
-            _db.Users.FirstOrDefaultAsync(u => u.Email == normalizedEmail, ct);
+            _db.Users.FirstOrDefaultAsync(u => u.Email.ToUpper() == normalizedEmail.ToUpper(), ct);
         public Task<string> GetNormalizedEmailAsync(ApplicationUser user, CancellationToken ct) => Task.FromResult(user.Email);
         public Task SetNormalizedEmailAsync(ApplicationUser user, string normalizedEmail, CancellationToken ct) => Task.CompletedTask;
 
@@ -109,5 +114,74 @@ namespace eShopLegacyMVC.Models.Identity
         // IUserTwoFactorStore
         public Task SetTwoFactorEnabledAsync(ApplicationUser user, bool enabled, CancellationToken ct) { user.TwoFactorEnabled = enabled; return Task.CompletedTask; }
         public Task<bool> GetTwoFactorEnabledAsync(ApplicationUser user, CancellationToken ct) => Task.FromResult(user.TwoFactorEnabled);
+
+        // IUserRoleStore (Identity 2 AspNetRoles / AspNetUserRoles)
+        public async Task AddToRoleAsync(ApplicationUser user, string roleName, CancellationToken ct)
+        {
+            var role = await FindRoleAsync(roleName, ct) ?? throw new InvalidOperationException($"Role '{roleName}' does not exist.");
+            _db.UserRoles.Add(new IdentityUserRoleRow { UserId = user.Id, RoleId = role.Id });
+            await _db.SaveChangesAsync(ct);
+        }
+
+        public async Task RemoveFromRoleAsync(ApplicationUser user, string roleName, CancellationToken ct)
+        {
+            var role = await FindRoleAsync(roleName, ct);
+            if (role == null) return;
+            var rows = await _db.UserRoles.Where(r => r.UserId == user.Id && r.RoleId == role.Id).ToListAsync(ct);
+            _db.UserRoles.RemoveRange(rows);
+            await _db.SaveChangesAsync(ct);
+        }
+
+        public async Task<IList<string>> GetRolesAsync(ApplicationUser user, CancellationToken ct) =>
+            await _db.UserRoles.Where(r => r.UserId == user.Id).Select(r => r.Role.Name).ToListAsync(ct);
+
+        public async Task<bool> IsInRoleAsync(ApplicationUser user, string roleName, CancellationToken ct) =>
+            await _db.UserRoles.AnyAsync(r => r.UserId == user.Id && r.Role.Name.ToUpper() == roleName.ToUpper(), ct);
+
+        public async Task<IList<ApplicationUser>> GetUsersInRoleAsync(string roleName, CancellationToken ct) =>
+            await _db.UserRoles.Where(r => r.Role.Name.ToUpper() == roleName.ToUpper()).Select(r => r.User).ToListAsync(ct);
+
+        private Task<IdentityRoleRow> FindRoleAsync(string roleName, CancellationToken ct) =>
+            _db.Roles.FirstOrDefaultAsync(r => r.Name.ToUpper() == roleName.ToUpper(), ct);
+
+        // IUserClaimStore (Identity 2 AspNetUserClaims)
+        public async Task<IList<Claim>> GetClaimsAsync(ApplicationUser user, CancellationToken ct)
+        {
+            var rows = await _db.UserClaims.Where(c => c.UserId == user.Id).ToListAsync(ct);
+            return rows.Select(c => new Claim(c.ClaimType, c.ClaimValue)).ToList();
+        }
+
+        public async Task AddClaimsAsync(ApplicationUser user, IEnumerable<Claim> claims, CancellationToken ct)
+        {
+            foreach (var c in claims)
+            {
+                _db.UserClaims.Add(new IdentityUserClaimRow { UserId = user.Id, ClaimType = c.Type, ClaimValue = c.Value });
+            }
+            await _db.SaveChangesAsync(ct);
+        }
+
+        public async Task ReplaceClaimAsync(ApplicationUser user, Claim claim, Claim newClaim, CancellationToken ct)
+        {
+            var rows = await _db.UserClaims.Where(c => c.UserId == user.Id && c.ClaimType == claim.Type && c.ClaimValue == claim.Value).ToListAsync(ct);
+            foreach (var row in rows)
+            {
+                row.ClaimType = newClaim.Type;
+                row.ClaimValue = newClaim.Value;
+            }
+            await _db.SaveChangesAsync(ct);
+        }
+
+        public async Task RemoveClaimsAsync(ApplicationUser user, IEnumerable<Claim> claims, CancellationToken ct)
+        {
+            foreach (var c in claims)
+            {
+                var rows = await _db.UserClaims.Where(x => x.UserId == user.Id && x.ClaimType == c.Type && x.ClaimValue == c.Value).ToListAsync(ct);
+                _db.UserClaims.RemoveRange(rows);
+            }
+            await _db.SaveChangesAsync(ct);
+        }
+
+        public async Task<IList<ApplicationUser>> GetUsersForClaimAsync(Claim claim, CancellationToken ct) =>
+            await _db.UserClaims.Where(c => c.ClaimType == claim.Type && c.ClaimValue == claim.Value).Select(c => c.User).ToListAsync(ct);
     }
 }
