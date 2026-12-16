@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using eShopLegacyMVC.Services;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace eShopLegacyMVC.Controllers.WebApi
@@ -20,7 +21,7 @@ namespace eShopLegacyMVC.Controllers.WebApi
         [HttpGet("{id?}")]
         public IActionResult Get(int? id, [FromQuery(Name = "id")] int? queryId)
         {
-            id ??= queryId;
+            id = queryId ?? id;
             var brands = _service.GetCatalogBrands();
             if (id == null) return Ok(brands);
 
@@ -33,7 +34,13 @@ namespace eShopLegacyMVC.Controllers.WebApi
         [HttpDelete("{id?}")]
         public IActionResult Delete(int? id, [FromQuery(Name = "id")] int? queryId)
         {
-            id ??= queryId;
+            id = queryId ?? id;
+            if (id == null)
+            {
+                Response.Headers["Allow"] = "GET";
+                return StatusCode(StatusCodes.Status405MethodNotAllowed);
+            }
+
             var brandToDelete = _service.GetCatalogBrands().FirstOrDefault(x => x.Id == id);
             if (brandToDelete == null)
             {
