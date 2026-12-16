@@ -62,7 +62,7 @@ namespace eShopLegacyMVC.Test.Services
         public void Constructor_NullConfiguration_ThrowsArgumentNullException()
         {
             // Act & Assert
-            Assert.ThrowsException<ArgumentNullException>(() => new FileService(null));
+            Assert.ThrowsExactly<ArgumentNullException>(() => new FileService(null));
         }
 
         [TestMethod]
@@ -104,7 +104,7 @@ namespace eShopLegacyMVC.Test.Services
             string nonExistingFile = "non_existing_file.txt";
 
             // Act & Assert
-            Assert.ThrowsException<FileNotFoundException>(() => _service.DownloadFile(nonExistingFile));
+            Assert.ThrowsExactly<FileNotFoundException>(() => _service.DownloadFile(nonExistingFile));
         }        [TestMethod]
         public void UploadFile_WithHttpFilesCollection_DoesNotThrow()
         {
