@@ -35,7 +35,7 @@ namespace eShopLegacyMVC.Models.Identity
         public Task<string> GetUserNameAsync(ApplicationUser user, CancellationToken ct) => Task.FromResult(user.UserName);
         public Task SetUserNameAsync(ApplicationUser user, string userName, CancellationToken ct) { user.UserName = userName; return Task.CompletedTask; }
 
-        // Identity 2 stores no normalized columns; lookups rely on the database's case-insensitive collation.
+        // Identity 2 stores no normalized columns; lookups compare UPPER(column) with the normalized input, so they do not depend on collation.
         public Task<string> GetNormalizedUserNameAsync(ApplicationUser user, CancellationToken ct) => Task.FromResult(user.UserName);
         public Task SetNormalizedUserNameAsync(ApplicationUser user, string normalizedName, CancellationToken ct) => Task.CompletedTask;
 
@@ -115,12 +115,11 @@ namespace eShopLegacyMVC.Models.Identity
         public Task SetTwoFactorEnabledAsync(ApplicationUser user, bool enabled, CancellationToken ct) { user.TwoFactorEnabled = enabled; return Task.CompletedTask; }
         public Task<bool> GetTwoFactorEnabledAsync(ApplicationUser user, CancellationToken ct) => Task.FromResult(user.TwoFactorEnabled);
 
-        // IUserRoleStore (Identity 2 AspNetRoles / AspNetUserRoles)
+        // IUserRoleStore (Identity 2 AspNetRoles / AspNetUserRoles). Changes are staged and committed by UpdateAsync, after the manager validates the user.
         public async Task AddToRoleAsync(ApplicationUser user, string roleName, CancellationToken ct)
         {
             var role = await FindRoleAsync(roleName, ct) ?? throw new InvalidOperationException($"Role '{roleName}' does not exist.");
             _db.UserRoles.Add(new IdentityUserRoleRow { UserId = user.Id, RoleId = role.Id });
-            await _db.SaveChangesAsync(ct);
         }
 
         public async Task RemoveFromRoleAsync(ApplicationUser user, string roleName, CancellationToken ct)
@@ -129,7 +128,6 @@ namespace eShopLegacyMVC.Models.Identity
             if (role == null) return;
             var rows = await _db.UserRoles.Where(r => r.UserId == user.Id && r.RoleId == role.Id).ToListAsync(ct);
             _db.UserRoles.RemoveRange(rows);
-            await _db.SaveChangesAsync(ct);
         }
 
         public async Task<IList<string>> GetRolesAsync(ApplicationUser user, CancellationToken ct) =>
@@ -157,7 +155,6 @@ namespace eShopLegacyMVC.Models.Identity
             {
                 _db.UserClaims.Add(new IdentityUserClaimRow { UserId = user.Id, ClaimType = c.Type, ClaimValue = c.Value });
             }
-            await _db.SaveChangesAsync(ct);
         }
 
         public async Task ReplaceClaimAsync(ApplicationUser user, Claim claim, Claim newClaim, CancellationToken ct)
@@ -168,7 +165,6 @@ namespace eShopLegacyMVC.Models.Identity
                 row.ClaimType = newClaim.Type;
                 row.ClaimValue = newClaim.Value;
             }
-            await _db.SaveChangesAsync(ct);
         }
 
         public async Task RemoveClaimsAsync(ApplicationUser user, IEnumerable<Claim> claims, CancellationToken ct)
@@ -178,7 +174,6 @@ namespace eShopLegacyMVC.Models.Identity
                 var rows = await _db.UserClaims.Where(x => x.UserId == user.Id && x.ClaimType == c.Type && x.ClaimValue == c.Value).ToListAsync(ct);
                 _db.UserClaims.RemoveRange(rows);
             }
-            await _db.SaveChangesAsync(ct);
         }
 
         public async Task<IList<ApplicationUser>> GetUsersForClaimAsync(Claim claim, CancellationToken ct) =>
