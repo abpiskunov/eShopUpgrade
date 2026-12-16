@@ -1,8 +1,8 @@
-﻿using eShopLegacyMVC.Models;
-using Newtonsoft.Json;
 using System;
-using System.Net;
-using System.Text;
+using System.Net.Http;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using eShopLegacyMVC.Models;
 
 namespace eShopLegacyMVC.Services
 {
@@ -26,21 +26,36 @@ namespace eShopLegacyMVC.Services
 
         private int? GetTemperature(int zipCode, bool celsius)
         {
-            using (var client = new WebClient())
+            using (var client = new HttpClient())
             {
-                var data = client.DownloadData(string.Format(RequestFormatString, _apiKey, zipCode));
+                var data = client.GetByteArrayAsync(string.Format(RequestFormatString, _apiKey, zipCode)).GetAwaiter().GetResult();
 
                 if (data != null && data.Length > 0)
                 {
-                    var weatherData = JsonConvert.DeserializeAnonymousType(Encoding.UTF8.GetString(data), new { Current = new { Temp_C = 0, Temp_F = 0 } });
-                    if (weatherData != null)
+                    var weatherData = JsonSerializer.Deserialize<WeatherResponse>(data);
+                    if (weatherData?.Current != null)
                     {
-                        return celsius ? weatherData.Current.Temp_C : weatherData.Current.Temp_F;
+                        return (int)Math.Round(celsius ? weatherData.Current.TempC : weatherData.Current.TempF);
                     }
                 }
             }
 
             return null;
+        }
+
+        private class WeatherResponse
+        {
+            [JsonPropertyName("current")]
+            public CurrentWeather Current { get; set; }
+        }
+
+        private class CurrentWeather
+        {
+            [JsonPropertyName("temp_c")]
+            public double TempC { get; set; }
+
+            [JsonPropertyName("temp_f")]
+            public double TempF { get; set; }
         }
     }
 }
