@@ -26,7 +26,7 @@ namespace eShopLegacyMVC.Controllers.WebApi
                     Brand = b.Brand
                 }).ToList();
 
-            return Ok(brands);
+            return new JsonResult(brands);
         }
 
         public class BrandDTO
