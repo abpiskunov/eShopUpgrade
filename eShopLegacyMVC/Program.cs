@@ -24,10 +24,15 @@ XmlConfigurator.Configure(logRepository, new FileInfo(Path.Combine(AppContext.Ba
 
 var useMockData = bool.Parse(builder.Configuration["UseMockData"]);
 
-builder.Services.AddControllersWithViews(options => options.Filters.Add<GlobalExceptionFilter>());
+builder.Services.AddControllersWithViews(options => options.Filters.Add<GlobalExceptionFilter>())
+    .AddJsonOptions(options => options.JsonSerializerOptions.PropertyNamingPolicy = null)
+    .AddXmlDataContractSerializerFormatters();
 
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession();
+builder.Services.Configure<FileServiceConfiguration>(builder.Configuration.GetSection("files"));
+builder.Services.AddScoped<FileService>();
+builder.Services.AddOutputCache(options => options.AddPolicy("DocumentDownload", policy => policy.Cache().SetVaryByQuery("filename").Expire(TimeSpan.FromDays(365))));
 
 if (useMockData)
 {
@@ -87,6 +92,7 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseSession();
+app.UseOutputCache();
 app.UseMiddleware<SessionStartMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
 
