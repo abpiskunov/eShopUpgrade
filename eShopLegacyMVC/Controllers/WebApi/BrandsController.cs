@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using eShopLegacyMVC.Services;
 using Microsoft.AspNetCore.Http;
@@ -19,9 +21,9 @@ namespace eShopLegacyMVC.Controllers.WebApi
 
         // GET api/<controller> or api/<controller>/5 or api/<controller>?id=5
         [HttpGet("{id?}")]
-        public IActionResult Get(string id, [FromQuery(Name = "id")] int? queryId)
+        public IActionResult Get(string id)
         {
-            if (!TryResolveId(id, queryId, out var brandId)) return BadRequest();
+            if (!TryResolveId(id, out var brandId)) return BadRequest();
             var brands = _service.GetCatalogBrands();
             if (brandId == null) return Ok(brands);
 
@@ -30,21 +32,33 @@ namespace eShopLegacyMVC.Controllers.WebApi
 
             return Ok(brand);
         }
-        // The query value wins over the route value, and the route value is only parsed when it is needed.
-        private static bool TryResolveId(string routeId, int? queryId, out int? id)
+        // A supplied query "id" wins over the route value (even if blank); only the winning value is converted,
+        // with the Int32 type converter as Web API 2 did (so "0x3" works). Absent in both places gives null.
+        private bool TryResolveId(string routeId, out int? id)
         {
-            id = queryId;
-            if (queryId != null || string.IsNullOrEmpty(routeId)) return true;
-            if (!int.TryParse(routeId, out var parsed)) return false;
-            id = parsed;
-            return true;
+            id = null;
+            string raw;
+            if (Request.Query.TryGetValue("id", out var q)) raw = q.ToString().Split(',')[0];
+            else if (!string.IsNullOrEmpty(routeId)) raw = routeId;
+            else return true;
+
+            if (string.IsNullOrWhiteSpace(raw)) return false;
+            try
+            {
+                id = (int)TypeDescriptor.GetConverter(typeof(int)).ConvertFromInvariantString(raw.Trim());
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         // DELETE api/<controller>/5
         [HttpDelete("{id?}")]
-        public IActionResult Delete(string id, [FromQuery(Name = "id")] int? queryId)
+        public IActionResult Delete(string id)
         {
-            if (!TryResolveId(id, queryId, out var brandId)) return BadRequest();
+            if (!TryResolveId(id, out var brandId)) return BadRequest();
             if (brandId == null)
             {
                 Response.Headers["Allow"] = "GET";
