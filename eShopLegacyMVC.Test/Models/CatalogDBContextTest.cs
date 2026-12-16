@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Microsoft.Extensions.Configuration;
 using System.Data.Entity;
 using System.Data.Entity.Core.Metadata.Edm;
 using System.Data.Entity.Infrastructure;
@@ -81,7 +83,7 @@ namespace eShopLegacyMVC.Test.Models
     }    // A test-specific implementation of CatalogDBContext that avoids hitting the database
     public class InMemoryCatalogDBContext : CatalogDBContext
     {
-        public InMemoryCatalogDBContext() : base()
+        public InMemoryCatalogDBContext() : base(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string> { ["ConnectionStrings:CatalogDBContext"] = "Server=(local);Database=Test;Integrated Security=true" }).Build())
         {
             // Disable database initialization for tests
             Database.SetInitializer<InMemoryCatalogDBContext>(null);

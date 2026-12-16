@@ -1,8 +1,7 @@
 using System;
 using System.IO;
-using System.Net;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Moq;
 using eShopLegacyMVC.Controllers;
@@ -16,35 +15,14 @@ namespace eShopLegacyMVC.Test.Controllers
     {
         private Mock<ICatalogService> _mockCatalogService;
         private PicController _controller;
-        private Mock<HttpServerUtilityBase> _mockServer;
-        private Mock<HttpContextBase> _mockHttpContext;
-        private Mock<HttpRequestBase> _mockHttpRequest;
+        private Mock<IWebHostEnvironment> _mockEnvironment;
 
         [TestInitialize]
         public void Setup()
         {
-            // Setup mock services
             _mockCatalogService = new Mock<ICatalogService>();
-            
-            // Setup mock HTTP context
-            _mockHttpContext = new Mock<HttpContextBase>();
-            _mockHttpRequest = new Mock<HttpRequestBase>();
-            _mockServer = new Mock<HttpServerUtilityBase>();
-              // Setup controller with HttpContext
-            _controller = new PicController(_mockCatalogService.Object);
-            _controller.ControllerContext = new ControllerContext(
-                _mockHttpContext.Object,
-                new System.Web.Routing.RouteData(),
-                _controller);
-            
-            // Setup Server.MapPath - we need to set it through reflection since it's read-only
-            _mockHttpContext.Setup(c => c.Request).Returns(_mockHttpRequest.Object);
-            _mockHttpContext.Setup(c => c.Server).Returns(_mockServer.Object);
-            
-            // Set the controller's HttpContext instead of trying to set Server directly
-            var controllerContextType = typeof(ControllerContext);
-            var httpContextProperty = controllerContextType.GetProperty("HttpContext");
-            httpContextProperty.SetValue(_controller.ControllerContext, _mockHttpContext.Object);
+            _mockEnvironment = new Mock<IWebHostEnvironment>();
+            _controller = new PicController(_mockCatalogService.Object, _mockEnvironment.Object);
         }
 
         [TestMethod]
@@ -54,11 +32,11 @@ namespace eShopLegacyMVC.Test.Controllers
             int invalidId = 0;
 
             // Act
-            var result = _controller.Index(invalidId) as HttpStatusCodeResult;
+            var result = _controller.Index(invalidId) as BadRequestResult;
 
             // Assert
             Assert.IsNotNull(result);
-            Assert.AreEqual((int)HttpStatusCode.BadRequest, result.StatusCode);
+            
         }
 
         [TestMethod]
@@ -69,7 +47,7 @@ namespace eShopLegacyMVC.Test.Controllers
             _mockCatalogService.Setup(s => s.FindCatalogItem(nonExistingId)).Returns((CatalogItem)null);
 
             // Act
-            var result = _controller.Index(nonExistingId) as HttpNotFoundResult;
+            var result = _controller.Index(nonExistingId) as NotFoundResult;
 
             // Assert
             Assert.IsNotNull(result);
@@ -84,7 +62,8 @@ namespace eShopLegacyMVC.Test.Controllers
             // Arrange
             int validId = 1;
             string testFileName = "testimage.png";
-            string webRoot = Path.Combine(Path.GetTempPath(), "testpics");
+            string contentRoot = Path.Combine(Path.GetTempPath(), "testpics_" + Guid.NewGuid());
+            string webRoot = Path.Combine(contentRoot, "Pics");
             string testFilePath = Path.Combine(webRoot, testFileName);
             
             // Ensure test directory exists
@@ -100,7 +79,7 @@ namespace eShopLegacyMVC.Test.Controllers
                 _mockCatalogService.Setup(s => s.FindCatalogItem(validId)).Returns(catalogItem);
                 
                 // Setup Server.MapPath to return our test directory
-                _mockServer.Setup(s => s.MapPath(It.IsAny<string>())).Returns(webRoot);
+                _mockEnvironment.Setup(e => e.ContentRootPath).Returns(contentRoot);
 
                 // Act
                 var result = _controller.Index(validId) as FileContentResult;
@@ -116,8 +95,8 @@ namespace eShopLegacyMVC.Test.Controllers
                 if (File.Exists(testFilePath))
                     File.Delete(testFilePath);
                 
-                if (Directory.Exists(webRoot))
-                    Directory.Delete(webRoot);
+                if (Directory.Exists(contentRoot))
+                    Directory.Delete(contentRoot, true);
             }
         }
     }
