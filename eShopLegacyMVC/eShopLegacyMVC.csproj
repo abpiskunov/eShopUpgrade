@@ -26,26 +26,6 @@
     <None Update="Setup\**" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- STUB:port Task2-identity | remove when ported -->
-  <ItemGroup>
-    <Compile Remove="Startup.cs" />
-    <Compile Remove="App_Start\Startup.Auth.cs" />
-    <Compile Remove="App_Start\IdentityConfig.cs" />
-    <Compile Remove="Models\IdentityModels.cs" />
-    <Compile Remove="Models\AccountViewModels.cs" />
-    <Compile Remove="Controllers\AccountController.cs" />
-    <Compile Remove="Controllers\UserInfoController.cs" />
-    <Compile Remove="Services\WeatherService.cs" />
-    <Content Remove="Views\Account\**" />
-    <Content Remove="Views\UserInfo\**" />
-    <Content Remove="Views\Shared\_LoginPartial.cshtml" />
-    <Content Remove="Views\Shared\Lockout.cshtml" />
-    <None Include="Views\Account\**" />
-    <None Include="Views\UserInfo\**" />
-    <None Include="Views\Shared\_LoginPartial.cshtml" />
-    <None Include="Views\Shared\Lockout.cshtml" />
-  </ItemGroup>
-
   <!-- STUB:port Task3-api-documents-session | remove when ported -->
   <ItemGroup>
     <Compile Remove="Controllers\WebApi\**" />
