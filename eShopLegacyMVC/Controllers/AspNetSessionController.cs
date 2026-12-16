@@ -1,23 +1,28 @@
-﻿using eShopLegacy.Models;
-using System.Web.Mvc;
+using System.Text.Json;
+using eShopLegacy.Models;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 
 namespace eShopLegacyMVC.Controllers
 {
     public class AspNetSessionController : Controller
     {
+        private const string SessionKey = "DemoItem";
+
         // GET: AspNetCoreSession
-        public ActionResult Index()
+        public IActionResult Index()
         {
-            var model = HttpContext.Session["DemoItem"];
+            var json = HttpContext.Session.GetString(SessionKey);
+            var model = json is null ? null : JsonSerializer.Deserialize<SessionDemoModel>(json);
             return View(model);
         }
 
         // POST: AspNetCoreSession
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Index(SessionDemoModel demoModel)
+        public IActionResult Index(SessionDemoModel demoModel)
         {
-            HttpContext.Session["DemoItem"] = demoModel;
+            HttpContext.Session.SetString(SessionKey, JsonSerializer.Serialize(demoModel));
             return View(demoModel);
         }
     }

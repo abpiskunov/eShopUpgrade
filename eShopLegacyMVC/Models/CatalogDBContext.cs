@@ -1,12 +1,27 @@
-﻿using System.ComponentModel.DataAnnotations.Schema;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Data.Entity;
+using System.Data.Entity.Infrastructure;
 using System.Data.Entity.ModelConfiguration;
+using System.Data.Entity.SqlServer;
+using Microsoft.Extensions.Configuration;
 
 namespace eShopLegacyMVC.Models
 {
+    // EF6 on .NET does not read Web.config, so the provider is registered in code.
+    public class CatalogDBConfiguration : DbConfiguration
+    {
+        public CatalogDBConfiguration()
+        {
+            SetProviderServices("System.Data.SqlClient", SqlProviderServices.Instance);
+            SetDefaultConnectionFactory(new SqlConnectionFactory());
+        }
+    }
+
+    [DbConfigurationType(typeof(CatalogDBConfiguration))]
     public class CatalogDBContext : DbContext
     {
-        public CatalogDBContext() : base("name=CatalogDBContext")
+        public CatalogDBContext(IConfiguration configuration)
+            : base(configuration.GetConnectionString("CatalogDBContext"))
         {
         }
 

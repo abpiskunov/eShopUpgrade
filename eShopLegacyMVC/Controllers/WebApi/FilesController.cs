@@ -1,14 +1,13 @@
-﻿using eShopLegacy.Utilities;
-using eShopLegacyMVC.Services;
-using System;
 using System.Linq;
-using System.Net;
-using System.Net.Http;
-using System.Web.Http;
+using eShopLegacy.Utilities;
+using eShopLegacyMVC.Services;
+using Microsoft.AspNetCore.Mvc;
 
 namespace eShopLegacyMVC.Controllers.WebApi
 {
-    public class FilesController : ApiController
+    [ApiController]
+    [Route("api/[controller]")]
+    public class FilesController : ControllerBase
     {
         private ICatalogService _service;
 
@@ -18,7 +17,8 @@ namespace eShopLegacyMVC.Controllers.WebApi
         }
 
         // GET api/<controller>
-        public HttpResponseMessage Get()
+        [HttpGet("{id?}")]
+        public IActionResult Get(string id = null)
         {
             var brands = _service.GetCatalogBrands()
                 .Select(b => new BrandDTO
@@ -27,15 +27,10 @@ namespace eShopLegacyMVC.Controllers.WebApi
                     Brand = b.Brand
                 }).ToList();
             var serializer = new Serializing();
-            var response = new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StreamContent(serializer.SerializeBinary(brands))
-            };
 
-            return response;
+            return File(serializer.SerializeBinary(brands), "application/json");
         }
 
-        [Serializable]
         public class BrandDTO
         {
             public int Id { get; set; }
