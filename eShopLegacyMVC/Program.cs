@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Data.Entity;
+using Microsoft.AspNetCore.Localization;
 using eShopLegacy.Utilities;
 using eShopLegacyMVC.Logging;
 using eShopLegacyMVC.Models;
@@ -92,6 +94,14 @@ if (!app.Environment.IsDevelopment())
 
 var log = LogManager.GetLogger(typeof(Program));
 
+// Web.config fixed both cultures to en-US.
+app.UseRequestLocalization(new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new RequestCulture("en-US"),
+    SupportedCultures = new[] { new System.Globalization.CultureInfo("en-US") },
+    SupportedUICultures = new[] { new System.Globalization.CultureInfo("en-US") },
+    RequestCultureProviders = new List<IRequestCultureProvider>()
+});
 app.UseStaticFiles();
 app.UseRouting();
 app.UseResponseCaching();

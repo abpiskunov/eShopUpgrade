@@ -18,10 +18,12 @@ namespace eShopLegacyMVC.Controllers.WebApi
 
         // GET api/<controller>
         [HttpGet]
-        public IEnumerable<Models.CatalogBrand> Get()
+        public IActionResult Get([FromQuery] int? id = null)
         {
-            var brands = _service.GetCatalogBrands();
-            return brands;
+            // Web API 2 also bound the id from the query string (api/brands?id=1).
+            if (id.HasValue) return Get(id.Value);
+
+            return Ok(_service.GetCatalogBrands());
         }
 
         // GET api/<controller>/5
@@ -34,6 +36,10 @@ namespace eShopLegacyMVC.Controllers.WebApi
 
             return Ok(brand);
         }
+
+        // DELETE api/<controller>?id=5
+        [HttpDelete]
+        public IActionResult DeleteByQuery([FromQuery] int id) => Delete(id);
 
         // DELETE api/<controller>/5
         [HttpDelete("{id:int}")]

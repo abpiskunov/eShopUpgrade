@@ -64,10 +64,10 @@ namespace eShopLegacyMVC.Test.Controllers
             string testFileName = "testimage.png";
             string webRoot = Path.Combine(Path.GetTempPath(), "testpics_" + Guid.NewGuid().ToString("N"), "Pics");
             string testFilePath = Path.Combine(webRoot, testFileName);
-            
+
             // Ensure test directory exists
             Directory.CreateDirectory(webRoot);
-            
+
             // Create a test file
             byte[] testFileContent = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }; // PNG header
             try
@@ -76,7 +76,7 @@ namespace eShopLegacyMVC.Test.Controllers
 
                 var catalogItem = new CatalogItem { Id = validId, Name = "Test Item", PictureFileName = testFileName };
                 _mockCatalogService.Setup(s => s.FindCatalogItem(validId)).Returns(catalogItem);
-                
+
                 // Setup Server.MapPath to return our test directory
                 _mockEnvironment.Setup(e => e.WebRootPath).Returns(Path.GetDirectoryName(webRoot));
 
@@ -93,10 +93,10 @@ namespace eShopLegacyMVC.Test.Controllers
                 // Cleanup
                 if (File.Exists(testFilePath))
                     File.Delete(testFilePath);
-                
+
                 if (Directory.Exists(webRoot))
                     Directory.Delete(webRoot);
-                
+
                 if (Directory.Exists(Path.GetDirectoryName(webRoot)))
                     Directory.Delete(Path.GetDirectoryName(webRoot));
             }
