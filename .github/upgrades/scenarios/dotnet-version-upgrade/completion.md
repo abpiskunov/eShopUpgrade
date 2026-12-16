@@ -33,6 +33,14 @@
 - `dotnet test eShopLegacyMVC.sln`: 31 passed, 0 failed, 0 skipped (baseline 40c861dd has 31 tests).
 - Residual sweep of tracked `*.cs`, `*.cshtml`, `*.csproj`, `*.json`, `*.config`: no `BinaryFormatter`, `System.Web`, `System.Messaging`, `Microsoft.Owin`, `Autofac.Mvc`, `Newtonsoft`, `Identity.Owin`, `// STUB:` or TODO.
 - Security: log4net 3.6.0; Newtonsoft.Json absent; jQuery 3.7.1 and jQuery Validation 1.21.0 under `wwwroot/Scripts`.
+- Required assessment findings (`assessment_query issues severity=required`: 16 rules, 26 findings; `places` for Api.0001, NuGet.0004 and Binding.0006), cross-checked on HEAD by searching tracked `*.cs`, `*.cshtml`, `*.csproj`, `*.json`, `*.config` for each rule's pattern: 25 resolved, 1 exception (Feature.0004).
+  - Api.0001: no `System.Web`, `HttpStatusCodeResult` or `HttpNotFoundResult` (0 matches).
+  - Project.0001/0002: four SDK-style `net10.0` csproj. NuGet.0001/0003: no `packages.config`; no `Microsoft.AspNet.*`, WebGrease, Antlr3 or `Microsoft.Web.Infrastructure` references (0 matches).
+  - NuGet.0004: no `Microsoft.AspNet.Identity.Owin`, no Newtonsoft.Json, log4net 3.6.0, jQuery 3.7.1, jQuery Validation 1.21.0.
+  - Binding.0006: no `bindingRedirect`, and no `Web.config` or `app.config` tracked.
+  - Feature.0001: no `System.Web.Optimization` or `BundleConfig`. Feature.0002/0003: no `RouteCollection`, `GlobalFilterCollection`, `RouteConfig` or `FilterConfig`.
+  - Feature.0005: no `Microsoft.AspNet.Identity`; ASP.NET Core Identity packages are used instead. Feature.0006/0007: no Autofac or Owin usage (the only text hits were the words "following" and "Showing"). Feature.0008: no `System.Messaging`; `MSMQ.Messaging` is used. Feature.1000: no `Global.asax` or `HttpApplication`.
+  - Feature.0004: `Database.SetInitializer` and `CatalogDbConfiguration` remain; see Exception.
 - Runtime with `UseMockData=true` (`dotnet eShopLegacyMVC.dll`): `/`, `/Catalog/Create`, `/Catalog/Details/1`, `/Catalog/Edit/1`, `/Catalog/Delete/1`, `/api/brands`, `/api/files`, `/Account/Login`, `/Account/Register` all return 200.
 
 ## Not verified by any wave
