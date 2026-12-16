@@ -36,7 +36,7 @@ namespace eShopLegacyMVC.Test.Controllers
 
             // Assert
             Assert.IsNotNull(result);
-            
+
         }
 
         [TestMethod]
@@ -56,8 +56,7 @@ namespace eShopLegacyMVC.Test.Controllers
         [TestMethod]
         public void Index_WithValidItem_ReturnsFileResult()
         {
-            // This test requires special handling because it accesses the file system
-            // We'll need to create a mock file system or setup Server.MapPath to return a path that works
+            // This test reads from the file system under a temporary content root
 
             // Arrange
             int validId = 1;
@@ -65,10 +64,10 @@ namespace eShopLegacyMVC.Test.Controllers
             string contentRoot = Path.Combine(Path.GetTempPath(), "testpics_" + Guid.NewGuid());
             string webRoot = Path.Combine(contentRoot, "Pics");
             string testFilePath = Path.Combine(webRoot, testFileName);
-            
+
             // Ensure test directory exists
             Directory.CreateDirectory(webRoot);
-            
+
             // Create a test file
             byte[] testFileContent = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }; // PNG header
             try
@@ -77,8 +76,8 @@ namespace eShopLegacyMVC.Test.Controllers
 
                 var catalogItem = new CatalogItem { Id = validId, Name = "Test Item", PictureFileName = testFileName };
                 _mockCatalogService.Setup(s => s.FindCatalogItem(validId)).Returns(catalogItem);
-                
-                // Setup Server.MapPath to return our test directory
+
+                // Point the content root at our test directory
                 _mockEnvironment.Setup(e => e.ContentRootPath).Returns(contentRoot);
 
                 // Act
@@ -94,7 +93,7 @@ namespace eShopLegacyMVC.Test.Controllers
                 // Cleanup
                 if (File.Exists(testFilePath))
                     File.Delete(testFilePath);
-                
+
                 if (Directory.Exists(contentRoot))
                     Directory.Delete(contentRoot, true);
             }

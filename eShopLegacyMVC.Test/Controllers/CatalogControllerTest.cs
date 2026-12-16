@@ -33,7 +33,7 @@ namespace eShopLegacyMVC.Test.Controllers
 
             // Assert
             Assert.IsNotNull(result);
-            
+
         }
 
         [TestMethod]
@@ -102,7 +102,7 @@ namespace eShopLegacyMVC.Test.Controllers
 
             // Assert
             Assert.IsNotNull(result);
-            
+
         }
 
         [TestMethod]
@@ -115,7 +115,8 @@ namespace eShopLegacyMVC.Test.Controllers
             // Act
             var result = _controller.Edit(invalidId) as NotFoundResult;
 
-            // Assert            Assert.IsNotNull(result);
+            // Assert
+            Assert.IsNotNull(result);
         }
 
         [TestMethod]
@@ -142,7 +143,7 @@ namespace eShopLegacyMVC.Test.Controllers
 
             // Assert
             Assert.IsNotNull(result);
-            
+
         }
 
         [TestMethod]
