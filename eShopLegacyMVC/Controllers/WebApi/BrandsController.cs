@@ -19,29 +19,39 @@ namespace eShopLegacyMVC.Controllers.WebApi
 
         // GET api/<controller> or api/<controller>/5 or api/<controller>?id=5
         [HttpGet("{id?}")]
-        public IActionResult Get(int? id, [FromQuery(Name = "id")] int? queryId)
+        public IActionResult Get(string id, [FromQuery(Name = "id")] int? queryId)
         {
-            id = queryId ?? id;
+            if (!TryResolveId(id, queryId, out var brandId)) return BadRequest();
             var brands = _service.GetCatalogBrands();
-            if (id == null) return Ok(brands);
+            if (brandId == null) return Ok(brands);
 
-            var brand = brands.FirstOrDefault(x => x.Id == id);
+            var brand = brands.FirstOrDefault(x => x.Id == brandId);
             if (brand == null) return NotFound();
 
             return Ok(brand);
         }
+        // The query value wins over the route value, and the route value is only parsed when it is needed.
+        private static bool TryResolveId(string routeId, int? queryId, out int? id)
+        {
+            id = queryId;
+            if (queryId != null || string.IsNullOrEmpty(routeId)) return true;
+            if (!int.TryParse(routeId, out var parsed)) return false;
+            id = parsed;
+            return true;
+        }
+
         // DELETE api/<controller>/5
         [HttpDelete("{id?}")]
-        public IActionResult Delete(int? id, [FromQuery(Name = "id")] int? queryId)
+        public IActionResult Delete(string id, [FromQuery(Name = "id")] int? queryId)
         {
-            id = queryId ?? id;
-            if (id == null)
+            if (!TryResolveId(id, queryId, out var brandId)) return BadRequest();
+            if (brandId == null)
             {
                 Response.Headers["Allow"] = "GET";
                 return StatusCode(StatusCodes.Status405MethodNotAllowed);
             }
 
-            var brandToDelete = _service.GetCatalogBrands().FirstOrDefault(x => x.Id == id);
+            var brandToDelete = _service.GetCatalogBrands().FirstOrDefault(x => x.Id == brandId);
             if (brandToDelete == null)
             {
                 return NotFound();
