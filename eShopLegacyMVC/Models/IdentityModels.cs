@@ -1,24 +1,20 @@
-﻿using Microsoft.AspNet.Identity;
-using Microsoft.AspNet.Identity.EntityFramework;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using System;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.IO;
-using System.Net;
-using System.Security.Claims;
-using System.Threading.Tasks;
+using System.Net.Http;
 
 namespace eShopLegacyMVC.Models
 {
     public class ApplicationUser : IdentityUser
     {
-        public async Task<ClaimsIdentity> GenerateUserIdentityAsync(UserManager<ApplicationUser> manager)
-        {
-            // Note the authenticationType must match the one defined in CookieAuthenticationOptions.AuthenticationType
-            var userIdentity = await manager.CreateIdentityAsync(this, DefaultAuthenticationTypes.ApplicationCookie);
-            // Add custom user claims here
-            return userIdentity;
-        }
+        private static readonly HttpClient client = new HttpClient();
 
-        private int? _zipCode = null; 
+        private int? _zipCode = null;
 
+        [NotMapped]
         public int? ZipCode
         {
             get
@@ -26,13 +22,9 @@ namespace eShopLegacyMVC.Models
                 if (_zipCode is null)
                 {
                     var uri = string.Format("http://10.0.0.42/UserLookup.svc/zipCode?id={0}", Id);
-                    var req = HttpWebRequest.Create(uri) as HttpWebRequest;
-                    req.Method = "GET";
-                    req.ServicePoint.Expect100Continue = false;
-
-                    var response = req.GetResponse();
-                    var responseStream = response.GetResponseStream();
-                    using (var reader = new StreamReader(responseStream))
+                    using (var request = new HttpRequestMessage(HttpMethod.Get, uri))
+                    using (var response = client.Send(request))
+                    using (var reader = new StreamReader(response.Content.ReadAsStream()))
                     {
                         var zipCode = reader.ReadToEnd();
                         _zipCode = int.Parse(zipCode);
@@ -45,14 +37,33 @@ namespace eShopLegacyMVC.Models
 
     public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     {
-        public ApplicationDbContext()
-            : base("IdentityDBContext", throwIfV1Schema: false)
+        public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+            : base(options)
         {
         }
 
-        public static ApplicationDbContext Create()
+        // Maps ASP.NET Core Identity onto the ASP.NET Identity 2 tables that already exist in IdentityDb.
+        // See Setup/IdentityCoreSchema.sql for the additive columns and tables Core Identity needs on top of them.
+        protected override void OnModelCreating(ModelBuilder builder)
         {
-            return new ApplicationDbContext();
+            base.OnModelCreating(builder);
+
+            builder.Entity<ApplicationUser>(b =>
+            {
+                b.ToTable("AspNetUsers");
+                b.Property(u => u.LockoutEnd)
+                    .HasColumnName("LockoutEndDateUtc")
+                    .HasColumnType("datetime")
+                    .HasConversion(
+                        v => v.HasValue ? v.Value.UtcDateTime : (DateTime?)null,
+                        v => v.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(v.Value, DateTimeKind.Utc)) : (DateTimeOffset?)null);
+            });
+            builder.Entity<IdentityRole>().ToTable("AspNetRoles");
+            builder.Entity<IdentityUserRole<string>>().ToTable("AspNetUserRoles");
+            builder.Entity<IdentityUserClaim<string>>().ToTable("AspNetUserClaims");
+            builder.Entity<IdentityUserLogin<string>>().ToTable("AspNetUserLogins");
+            builder.Entity<IdentityRoleClaim<string>>().ToTable("AspNetRoleClaims");
+            builder.Entity<IdentityUserToken<string>>().ToTable("AspNetUserTokens");
         }
     }
 }
