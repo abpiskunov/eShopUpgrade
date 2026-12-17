@@ -84,28 +84,47 @@ GO
 EXEC('UPDATE dbo.AspNetRoles SET ConcurrencyStamp = CONVERT(nvarchar(36), NEWID()) WHERE ConcurrencyStamp IS NULL;');
 GO
 
--- Indexes, guarded by definition (is a column already indexed?) rather than by name.
--- Identity 2 already owns UserNameIndex (on UserName) and RoleNameIndex (on Name); those are
--- left alone. The normalized indexes take the conventional name when it is free, else a Normalized* name.
-IF NOT EXISTS (SELECT 1 FROM sys.index_columns ic JOIN sys.indexes i ON i.object_id = ic.object_id AND i.index_id = ic.index_id
-               WHERE ic.object_id = OBJECT_ID('dbo.AspNetUsers') AND ic.key_ordinal = 1 AND ic.column_id = COLUMNPROPERTY(ic.object_id, 'NormalizedUserName', 'ColumnId'))
+-- Indexes, guarded by definition: an index is skipped only when an enabled single-column index of the
+-- required shape (unique and filtered on NOT NULL for the user name and role name) already exists on the
+-- normalized column. Identity 2's own indexes (e.g. UserNameIndex on UserName, RoleNameIndex on Name,
+-- or any EmailIndex on Email) are left alone; when the conventional name is taken the index gets a
+-- collision-safe Normalized* name instead.
+DECLARE @name sysname;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes i JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+               WHERE i.object_id = OBJECT_ID('dbo.AspNetUsers') AND i.is_disabled = 0 AND i.is_unique = 1 AND i.has_filter = 1 AND i.filter_definition LIKE '%NormalizedUserName%IS NOT NULL%'
+                 AND ic.key_ordinal = 1 AND ic.column_id = COLUMNPROPERTY(i.object_id, 'NormalizedUserName', 'ColumnId')
+                 AND NOT EXISTS (SELECT 1 FROM sys.index_columns k WHERE k.object_id = i.object_id AND k.index_id = i.index_id AND k.key_ordinal > 1))
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UserNameIndex' AND object_id = OBJECT_ID('dbo.AspNetUsers'))
-        EXEC('CREATE UNIQUE INDEX UserNameIndex ON dbo.AspNetUsers (NormalizedUserName) WHERE NormalizedUserName IS NOT NULL;');
-    ELSE
-        EXEC('CREATE UNIQUE INDEX NormalizedUserNameIndex ON dbo.AspNetUsers (NormalizedUserName) WHERE NormalizedUserName IS NOT NULL;');
+    SET @name = CASE
+        WHEN NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UserNameIndex' AND object_id = OBJECT_ID('dbo.AspNetUsers')) THEN 'UserNameIndex'
+        WHEN NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'NormalizedUserNameIndex' AND object_id = OBJECT_ID('dbo.AspNetUsers')) THEN 'NormalizedUserNameIndex'
+        ELSE 'NormalizedUserNameIndex_Core' END;
+    EXEC('CREATE UNIQUE INDEX ' + @name + ' ON dbo.AspNetUsers (NormalizedUserName) WHERE NormalizedUserName IS NOT NULL;');
 END
 GO
-IF NOT EXISTS (SELECT 1 FROM sys.index_columns ic
-               WHERE ic.object_id = OBJECT_ID('dbo.AspNetUsers') AND ic.key_ordinal = 1 AND ic.column_id = COLUMNPROPERTY(ic.object_id, 'NormalizedEmail', 'ColumnId'))
-    EXEC('CREATE INDEX EmailIndex ON dbo.AspNetUsers (NormalizedEmail);');
-GO
-IF NOT EXISTS (SELECT 1 FROM sys.index_columns ic
-               WHERE ic.object_id = OBJECT_ID('dbo.AspNetRoles') AND ic.key_ordinal = 1 AND ic.column_id = COLUMNPROPERTY(ic.object_id, 'NormalizedName', 'ColumnId'))
+DECLARE @name sysname;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes i JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+               WHERE i.object_id = OBJECT_ID('dbo.AspNetUsers') AND i.is_disabled = 0 
+                 AND ic.key_ordinal = 1 AND ic.column_id = COLUMNPROPERTY(i.object_id, 'NormalizedEmail', 'ColumnId')
+                 AND NOT EXISTS (SELECT 1 FROM sys.index_columns k WHERE k.object_id = i.object_id AND k.index_id = i.index_id AND k.key_ordinal > 1))
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'RoleNameIndex' AND object_id = OBJECT_ID('dbo.AspNetRoles'))
-        EXEC('CREATE UNIQUE INDEX RoleNameIndex ON dbo.AspNetRoles (NormalizedName) WHERE NormalizedName IS NOT NULL;');
-    ELSE
-        EXEC('CREATE UNIQUE INDEX NormalizedRoleNameIndex ON dbo.AspNetRoles (NormalizedName) WHERE NormalizedName IS NOT NULL;');
+    SET @name = CASE
+        WHEN NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'EmailIndex' AND object_id = OBJECT_ID('dbo.AspNetUsers')) THEN 'EmailIndex'
+        WHEN NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'NormalizedEmailIndex' AND object_id = OBJECT_ID('dbo.AspNetUsers')) THEN 'NormalizedEmailIndex'
+        ELSE 'NormalizedEmailIndex_Core' END;
+    EXEC('CREATE INDEX ' + @name + ' ON dbo.AspNetUsers (NormalizedEmail);');
+END
+GO
+DECLARE @name sysname;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes i JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+               WHERE i.object_id = OBJECT_ID('dbo.AspNetRoles') AND i.is_disabled = 0 AND i.is_unique = 1 AND i.has_filter = 1 AND i.filter_definition LIKE '%NormalizedName%IS NOT NULL%'
+                 AND ic.key_ordinal = 1 AND ic.column_id = COLUMNPROPERTY(i.object_id, 'NormalizedName', 'ColumnId')
+                 AND NOT EXISTS (SELECT 1 FROM sys.index_columns k WHERE k.object_id = i.object_id AND k.index_id = i.index_id AND k.key_ordinal > 1))
+BEGIN
+    SET @name = CASE
+        WHEN NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'RoleNameIndex' AND object_id = OBJECT_ID('dbo.AspNetRoles')) THEN 'RoleNameIndex'
+        WHEN NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'NormalizedRoleNameIndex' AND object_id = OBJECT_ID('dbo.AspNetRoles')) THEN 'NormalizedRoleNameIndex'
+        ELSE 'NormalizedRoleNameIndex_Core' END;
+    EXEC('CREATE UNIQUE INDEX ' + @name + ' ON dbo.AspNetRoles (NormalizedName) WHERE NormalizedName IS NOT NULL;');
 END
 GO
