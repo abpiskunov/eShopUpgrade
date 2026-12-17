@@ -4,9 +4,14 @@ using System.Data.Entity.ModelConfiguration;
 
 namespace eShopLegacyMVC.Models
 {
+    [DbConfigurationType(typeof(CatalogDBConfiguration))]
     public class CatalogDBContext : DbContext
     {
         public CatalogDBContext() : base("name=CatalogDBContext")
+        {
+        }
+
+        public CatalogDBContext(string nameOrConnectionString) : base(nameOrConnectionString)
         {
         }
 
