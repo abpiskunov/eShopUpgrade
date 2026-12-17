@@ -68,7 +68,7 @@ namespace eShopLegacyMVC.Test.Controllers
         public void Index_WithValidItem_ReturnsFileResult()
         {
             // This test requires special handling because it accesses the file system
-            // We'll need to create a mock file system or setup Server.MapPath to return a path that works
+            // It writes a real image under the temp <ContentRootPath>/Pics that the mocked IWebHostEnvironment points to
 
             // Arrange
             int validId = 1;
