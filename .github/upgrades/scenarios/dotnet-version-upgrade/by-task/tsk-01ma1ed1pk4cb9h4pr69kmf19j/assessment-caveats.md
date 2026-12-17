@@ -11,7 +11,9 @@ comprehensive, but the scan reported incomplete inventory/findings coverage for 
   rule is **required** (security). Use required.
 - NuGet.0001 splits into two groups:
   - Upgrade candidates (a supported version exists): jQuery 3.3.1 -> 3.7.1, jQuery.Validation 1.17.0 -> 1.21.0,
-    log4net 2.0.8 -> 3.3.0, Microsoft.AspNet.TelemetryCorrelation (newer version).
+    log4net 2.0.8 -> 3.3.0.
+    Microsoft.AspNet.TelemetryCorrelation 1.0.5 -> 1.0.3 is a suggested downgrade; validate before acting
+    (likely removed with the Application Insights/System.Web port).
     Newtonsoft.Json 12.0.1 -> 13.0.1 is a security bump (NuGet.0004).
   - Replace/remove ("No supported version found"): Owin, Microsoft.Owin*, Microsoft.AspNet.Identity.*,
     Autofac.Mvc5, Autofac.WebApi2, Microsoft.AspNet.WebApi.*, Microsoft.AspNet.Web.Optimization,
