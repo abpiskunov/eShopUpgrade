@@ -1,9 +1,12 @@
-﻿using System.Web;
+using Microsoft.AspNetCore.Http;
 
 namespace eShopLegacy.Utilities
 {
     public class WebHelper
     {
-        public static string UserAgent => HttpContext.Current.Request.UserAgent;
+        // Assigned by the host at startup.
+        public static IHttpContextAccessor HttpContextAccessor { get; set; }
+
+        public static string UserAgent => HttpContextAccessor?.HttpContext?.Request?.Headers["User-Agent"].ToString();
     }
 }
