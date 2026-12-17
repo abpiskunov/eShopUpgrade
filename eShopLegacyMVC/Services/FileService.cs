@@ -1,11 +1,12 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Configuration;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
-using System.Web;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Win32.SafeHandles;
 
 namespace eShopLegacyMVC.Services
 {
@@ -24,49 +25,30 @@ namespace eShopLegacyMVC.Services
             this.configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         }
 
-        public static FileService Create() =>
+        public static FileService Create(IConfiguration config) =>
             new FileService(new FileServiceConfiguration
             {
-                BasePath = ConfigurationManager.AppSettings["Files:BasePath"],
-                ServiceAccountUsername = ConfigurationManager.AppSettings["Files:ServiceAccountUsername"],
-                ServiceAccountDomain = ConfigurationManager.AppSettings["Files:ServiceAccountDomain"],
-                ServiceAccountPassword = ConfigurationManager.AppSettings["Files:ServiceAccountPassword"]
+                BasePath = config["Files:BasePath"],
+                ServiceAccountUsername = config["Files:ServiceAccountUsername"],
+                ServiceAccountDomain = config["Files:ServiceAccountDomain"],
+                ServiceAccountPassword = config["Files:ServiceAccountPassword"]
             });
 
         public IEnumerable<string> ListFiles()
-        {
-            var authToken = string.IsNullOrEmpty(configuration.ServiceAccountUsername)
-                ? WindowsIdentity.GetCurrent().Token
-                : GetAuthToken(configuration.ServiceAccountUsername, configuration.ServiceAccountDomain, configuration.ServiceAccountPassword);
-
-            using (var impersonationContext = WindowsIdentity.Impersonate(authToken))
-            {
-                return Directory.GetFiles(configuration.BasePath).Select(Path.GetFileName);
-            }
+        {            return RunImpersonated(() => Directory.GetFiles(configuration.BasePath).Select(Path.GetFileName).ToList());
         }
 
         public byte[] DownloadFile(string filename)
-        {
-            var authToken = string.IsNullOrEmpty(configuration.ServiceAccountUsername)
-                ? WindowsIdentity.GetCurrent().Token
-                : GetAuthToken(configuration.ServiceAccountUsername, configuration.ServiceAccountDomain, configuration.ServiceAccountPassword);
-
-            using (var impersonationContext = WindowsIdentity.Impersonate(authToken))
+        {            return RunImpersonated(() =>
             {
                 var path = Path.Combine(configuration.BasePath, filename);
                 return File.ReadAllBytes(path);
-            }
+            });
         }
 
-        public void UploadFile(HttpFileCollectionBase files)
-        {
-            var authToken = string.IsNullOrEmpty(configuration.ServiceAccountUsername)
-                ? WindowsIdentity.GetCurrent().Token
-                : GetAuthToken(configuration.ServiceAccountUsername, configuration.ServiceAccountDomain, configuration.ServiceAccountPassword);
-
-            using (var impersonationContext = WindowsIdentity.Impersonate(authToken))
+        public void UploadFile(IFormFileCollection files)
+        {            RunImpersonated(() =>
             {
-
                 for (var i = 0; i < files.Count; i++)
                 {
                     var file = files[i];
@@ -75,13 +57,39 @@ namespace eShopLegacyMVC.Services
 
                     using (var fs = File.Create(path))
                     {
-                        // TODO - Switch to CopyToAsync when upgrading to .NET 8
-                        file.InputStream.CopyTo(fs);
+                        file.CopyTo(fs);
                     }
                 }
-            }
+                return true;
+            });
         }
 
+        private T RunImpersonated<T>(Func<T> action)
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                if (!string.IsNullOrEmpty(configuration.ServiceAccountUsername))
+                {
+                    throw new PlatformNotSupportedException("Impersonating a service account requires Windows.");
+                }
+
+                return action();
+            }
+
+            if (string.IsNullOrEmpty(configuration.ServiceAccountUsername))
+            {
+                using (var current = WindowsIdentity.GetCurrent())
+                {
+                    return WindowsIdentity.RunImpersonated(current.AccessToken, action);
+                }
+            }
+
+            var token = GetAuthToken(configuration.ServiceAccountUsername, configuration.ServiceAccountDomain, configuration.ServiceAccountPassword);
+            using (var handle = new SafeAccessTokenHandle(token))
+            {
+                return WindowsIdentity.RunImpersonated(handle, action);
+            }
+        }
         private IntPtr GetAuthToken(string username, string domain, string password)
         {
             if (!LogonUser(username, domain, password, LOGON32_LOGON_NEWCREDENTIALS, LOGON32_PROVIDER_DEFAULT, out IntPtr authToken))
