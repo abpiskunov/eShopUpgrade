@@ -95,10 +95,13 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes i JOIN sys.index_columns ic ON ic.objec
                  AND ic.key_ordinal = 1 AND ic.column_id = COLUMNPROPERTY(i.object_id, 'NormalizedUserName', 'ColumnId')
                  AND NOT EXISTS (SELECT 1 FROM sys.index_columns k WHERE k.object_id = i.object_id AND k.index_id = i.index_id AND k.key_ordinal > 1))
 BEGIN
-    SET @name = CASE
-        WHEN NOT EXISTS (SELECT 1 FROM sys.stats WHERE name = 'UserNameIndex' AND object_id = OBJECT_ID('dbo.AspNetUsers')) THEN 'UserNameIndex'
-        WHEN NOT EXISTS (SELECT 1 FROM sys.stats WHERE name = 'NormalizedUserNameIndex' AND object_id = OBJECT_ID('dbo.AspNetUsers')) THEN 'NormalizedUserNameIndex'
-        ELSE 'NormalizedUserNameIndex_Core' END;
+    DECLARE @i int = 0;
+    SET @name = 'UserNameIndex';
+    WHILE EXISTS (SELECT 1 FROM sys.stats WHERE name = @name AND object_id = OBJECT_ID('dbo.AspNetUsers'))
+    BEGIN
+        SET @i += 1;
+        SET @name = CASE WHEN @i = 1 THEN 'NormalizedUserNameIndex' ELSE 'NormalizedUserNameIndex_Core' + CAST(@i AS varchar(10)) END;
+    END
     EXEC('CREATE UNIQUE INDEX ' + @name + ' ON dbo.AspNetUsers (NormalizedUserName) WHERE NormalizedUserName IS NOT NULL;');
 END
 GO
@@ -108,10 +111,13 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes i JOIN sys.index_columns ic ON ic.objec
                  AND ic.key_ordinal = 1 AND ic.column_id = COLUMNPROPERTY(i.object_id, 'NormalizedEmail', 'ColumnId')
                  AND NOT EXISTS (SELECT 1 FROM sys.index_columns k WHERE k.object_id = i.object_id AND k.index_id = i.index_id AND k.key_ordinal > 1))
 BEGIN
-    SET @name = CASE
-        WHEN NOT EXISTS (SELECT 1 FROM sys.stats WHERE name = 'EmailIndex' AND object_id = OBJECT_ID('dbo.AspNetUsers')) THEN 'EmailIndex'
-        WHEN NOT EXISTS (SELECT 1 FROM sys.stats WHERE name = 'NormalizedEmailIndex' AND object_id = OBJECT_ID('dbo.AspNetUsers')) THEN 'NormalizedEmailIndex'
-        ELSE 'NormalizedEmailIndex_Core' END;
+    DECLARE @i int = 0;
+    SET @name = 'EmailIndex';
+    WHILE EXISTS (SELECT 1 FROM sys.stats WHERE name = @name AND object_id = OBJECT_ID('dbo.AspNetUsers'))
+    BEGIN
+        SET @i += 1;
+        SET @name = CASE WHEN @i = 1 THEN 'NormalizedEmailIndex' ELSE 'NormalizedEmailIndex_Core' + CAST(@i AS varchar(10)) END;
+    END
     EXEC('CREATE INDEX ' + @name + ' ON dbo.AspNetUsers (NormalizedEmail);');
 END
 GO
@@ -121,10 +127,13 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes i JOIN sys.index_columns ic ON ic.objec
                  AND ic.key_ordinal = 1 AND ic.column_id = COLUMNPROPERTY(i.object_id, 'NormalizedName', 'ColumnId')
                  AND NOT EXISTS (SELECT 1 FROM sys.index_columns k WHERE k.object_id = i.object_id AND k.index_id = i.index_id AND k.key_ordinal > 1))
 BEGIN
-    SET @name = CASE
-        WHEN NOT EXISTS (SELECT 1 FROM sys.stats WHERE name = 'RoleNameIndex' AND object_id = OBJECT_ID('dbo.AspNetRoles')) THEN 'RoleNameIndex'
-        WHEN NOT EXISTS (SELECT 1 FROM sys.stats WHERE name = 'NormalizedRoleNameIndex' AND object_id = OBJECT_ID('dbo.AspNetRoles')) THEN 'NormalizedRoleNameIndex'
-        ELSE 'NormalizedRoleNameIndex_Core' END;
+    DECLARE @i int = 0;
+    SET @name = 'RoleNameIndex';
+    WHILE EXISTS (SELECT 1 FROM sys.stats WHERE name = @name AND object_id = OBJECT_ID('dbo.AspNetRoles'))
+    BEGIN
+        SET @i += 1;
+        SET @name = CASE WHEN @i = 1 THEN 'NormalizedRoleNameIndex' ELSE 'NormalizedRoleNameIndex_Core' + CAST(@i AS varchar(10)) END;
+    END
     EXEC('CREATE UNIQUE INDEX ' + @name + ' ON dbo.AspNetRoles (NormalizedName) WHERE NormalizedName IS NOT NULL;');
 END
 GO
