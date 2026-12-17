@@ -47,7 +47,8 @@ namespace eShopLegacyMVC.Controllers
         public IActionResult UploadDocument()
         {
             // The view posts the field "fileInput"; accept every uploaded file whatever its field name.
-            fileService.UploadFile(Request.Form.Files);
+            // Non-multipart bodies carry no files, as Request.Files did before.
+            fileService.UploadFile(Request.HasFormContentType ? Request.Form.Files : new FormFileCollection());
             return RedirectToAction("Index");
         }
     }

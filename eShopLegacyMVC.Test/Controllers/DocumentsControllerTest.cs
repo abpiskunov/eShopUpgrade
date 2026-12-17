@@ -12,6 +12,31 @@ namespace eShopLegacyMVC.Test.Controllers
     public class DocumentsControllerTest
     {
         [TestMethod]
+        public void UploadDocument_WithNonMultipartBody_UploadsNothingAndRedirects()
+        {
+            var basePath = Path.Combine(Path.GetTempPath(), "eShopDocs_" + Guid.NewGuid());
+            Directory.CreateDirectory(basePath);
+            try
+            {
+                var httpContext = new DefaultHttpContext();
+                httpContext.Request.ContentType = "text/plain";
+                var controller = new DocumentsController(new FileService(new FileServiceConfiguration { BasePath = basePath }))
+                {
+                    ControllerContext = new ControllerContext { HttpContext = httpContext }
+                };
+
+                var result = controller.UploadDocument() as RedirectToActionResult;
+
+                Assert.IsNotNull(result);
+                Assert.AreEqual(0, Directory.GetFiles(basePath).Length);
+            }
+            finally
+            {
+                Directory.Delete(basePath, true);
+            }
+        }
+
+        [TestMethod]
         public void UploadDocument_WithFileInputFieldFromUploadView_WritesFile()
         {
             // Arrange: the Upload view posts its file under the field name "fileInput"
