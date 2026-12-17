@@ -84,18 +84,28 @@ GO
 EXEC('UPDATE dbo.AspNetRoles SET ConcurrencyStamp = CONVERT(nvarchar(36), NEWID()) WHERE ConcurrencyStamp IS NULL;');
 GO
 
--- Indexes. Identity 2 already owns an index named UserNameIndex (on UserName) and
--- RoleNameIndex (on Name); those are left alone and the normalized indexes sit beside them.
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UserNameIndex' AND object_id = OBJECT_ID('dbo.AspNetUsers'))
-    EXEC('CREATE UNIQUE INDEX UserNameIndex ON dbo.AspNetUsers (NormalizedUserName) WHERE NormalizedUserName IS NOT NULL;');
-ELSE IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'NormalizedUserNameIndex' AND object_id = OBJECT_ID('dbo.AspNetUsers'))
-    EXEC('CREATE UNIQUE INDEX NormalizedUserNameIndex ON dbo.AspNetUsers (NormalizedUserName) WHERE NormalizedUserName IS NOT NULL;');
+-- Indexes, guarded by definition (is a column already indexed?) rather than by name.
+-- Identity 2 already owns UserNameIndex (on UserName) and RoleNameIndex (on Name); those are
+-- left alone. The normalized indexes take the conventional name when it is free, else a Normalized* name.
+IF NOT EXISTS (SELECT 1 FROM sys.index_columns ic JOIN sys.indexes i ON i.object_id = ic.object_id AND i.index_id = ic.index_id
+               WHERE ic.object_id = OBJECT_ID('dbo.AspNetUsers') AND ic.key_ordinal = 1 AND ic.column_id = COLUMNPROPERTY(ic.object_id, 'NormalizedUserName', 'ColumnId'))
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UserNameIndex' AND object_id = OBJECT_ID('dbo.AspNetUsers'))
+        EXEC('CREATE UNIQUE INDEX UserNameIndex ON dbo.AspNetUsers (NormalizedUserName) WHERE NormalizedUserName IS NOT NULL;');
+    ELSE
+        EXEC('CREATE UNIQUE INDEX NormalizedUserNameIndex ON dbo.AspNetUsers (NormalizedUserName) WHERE NormalizedUserName IS NOT NULL;');
+END
 GO
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'EmailIndex' AND object_id = OBJECT_ID('dbo.AspNetUsers'))
+IF NOT EXISTS (SELECT 1 FROM sys.index_columns ic
+               WHERE ic.object_id = OBJECT_ID('dbo.AspNetUsers') AND ic.key_ordinal = 1 AND ic.column_id = COLUMNPROPERTY(ic.object_id, 'NormalizedEmail', 'ColumnId'))
     EXEC('CREATE INDEX EmailIndex ON dbo.AspNetUsers (NormalizedEmail);');
 GO
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'RoleNameIndex' AND object_id = OBJECT_ID('dbo.AspNetRoles'))
-    EXEC('CREATE UNIQUE INDEX RoleNameIndex ON dbo.AspNetRoles (NormalizedName) WHERE NormalizedName IS NOT NULL;');
-ELSE IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'NormalizedRoleNameIndex' AND object_id = OBJECT_ID('dbo.AspNetRoles'))
-    EXEC('CREATE UNIQUE INDEX NormalizedRoleNameIndex ON dbo.AspNetRoles (NormalizedName) WHERE NormalizedName IS NOT NULL;');
+IF NOT EXISTS (SELECT 1 FROM sys.index_columns ic
+               WHERE ic.object_id = OBJECT_ID('dbo.AspNetRoles') AND ic.key_ordinal = 1 AND ic.column_id = COLUMNPROPERTY(ic.object_id, 'NormalizedName', 'ColumnId'))
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'RoleNameIndex' AND object_id = OBJECT_ID('dbo.AspNetRoles'))
+        EXEC('CREATE UNIQUE INDEX RoleNameIndex ON dbo.AspNetRoles (NormalizedName) WHERE NormalizedName IS NOT NULL;');
+    ELSE
+        EXEC('CREATE UNIQUE INDEX NormalizedRoleNameIndex ON dbo.AspNetRoles (NormalizedName) WHERE NormalizedName IS NOT NULL;');
+END
 GO
