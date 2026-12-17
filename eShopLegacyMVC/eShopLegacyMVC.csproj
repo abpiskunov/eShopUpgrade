@@ -7,14 +7,13 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
   </PropertyGroup>
-  <!-- STUB:identity | files: App_Start/IdentityConfig.cs, App_Start/Startup.Auth.cs, Models/IdentityModels.cs, Controllers/AccountController.cs, Services/WeatherService.cs | removed by: Identity on EF Core task (wave 1) -->
-  <ItemGroup>
-    <Compile Remove="App_Start/IdentityConfig.cs;App_Start/Startup.Auth.cs;Models/IdentityModels.cs;Controllers/AccountController.cs;Services/WeatherService.cs" />
-  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="EntityFramework" Version="6.5.2" />
     <PackageReference Include="log4net" Version="3.6.0" />
     <PackageReference Include="Microsoft.ApplicationInsights.AspNetCore" Version="2.23.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
+    <PackageReference Include="System.Drawing.Common" Version="10.0.16" />
     <PackageReference Include="MSMQ.Messaging" Version="1.0.4" />
   </ItemGroup>
   <ItemGroup>

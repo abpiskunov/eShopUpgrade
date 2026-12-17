@@ -1,24 +1,19 @@
-﻿using Microsoft.AspNet.Identity;
-using Microsoft.AspNet.Identity.EntityFramework;
-using System.IO;
-using System.Net;
-using System.Security.Claims;
-using System.Threading.Tasks;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using System;
+using System.ComponentModel.DataAnnotations.Schema;
+using System.Net.Http;
 
 namespace eShopLegacyMVC.Models
 {
     public class ApplicationUser : IdentityUser
     {
-        public async Task<ClaimsIdentity> GenerateUserIdentityAsync(UserManager<ApplicationUser> manager)
-        {
-            // Note the authenticationType must match the one defined in CookieAuthenticationOptions.AuthenticationType
-            var userIdentity = await manager.CreateIdentityAsync(this, DefaultAuthenticationTypes.ApplicationCookie);
-            // Add custom user claims here
-            return userIdentity;
-        }
+        private static readonly HttpClient LookupClient = new HttpClient();
 
-        private int? _zipCode = null; 
+        private int? _zipCode = null;
 
+        [NotMapped]
         public int? ZipCode
         {
             get
@@ -26,17 +21,8 @@ namespace eShopLegacyMVC.Models
                 if (_zipCode is null)
                 {
                     var uri = string.Format("http://10.0.0.42/UserLookup.svc/zipCode?id={0}", Id);
-                    var req = HttpWebRequest.Create(uri) as HttpWebRequest;
-                    req.Method = "GET";
-                    req.ServicePoint.Expect100Continue = false;
-
-                    var response = req.GetResponse();
-                    var responseStream = response.GetResponseStream();
-                    using (var reader = new StreamReader(responseStream))
-                    {
-                        var zipCode = reader.ReadToEnd();
-                        _zipCode = int.Parse(zipCode);
-                    }
+                    var zipCode = LookupClient.GetStringAsync(uri).GetAwaiter().GetResult();
+                    _zipCode = int.Parse(zipCode);
                 }
                 return _zipCode;
             }
@@ -45,14 +31,23 @@ namespace eShopLegacyMVC.Models
 
     public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     {
-        public ApplicationDbContext()
-            : base("IdentityDBContext", throwIfV1Schema: false)
+        public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+            : base(options)
         {
         }
 
-        public static ApplicationDbContext Create()
+        protected override void OnModelCreating(ModelBuilder builder)
         {
-            return new ApplicationDbContext();
+            base.OnModelCreating(builder);
+
+            // Keeps the Identity 2 lockout data: LockoutEndDateUtc is a UTC datetime column.
+            builder.Entity<ApplicationUser>()
+                .Property(u => u.LockoutEnd)
+                .HasColumnName("LockoutEndDateUtc")
+                .HasColumnType("datetime")
+                .HasConversion(
+                    v => v.HasValue ? v.Value.UtcDateTime : (DateTime?)null,
+                    v => v.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(v.Value, DateTimeKind.Utc)) : (DateTimeOffset?)null);
         }
     }
 }

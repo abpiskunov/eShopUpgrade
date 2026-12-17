@@ -8,10 +8,13 @@ using log4net.Config;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using System.Data.Entity;
+using Microsoft.Extensions.Logging;
+using System;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
@@ -42,6 +45,28 @@ else
     builder.Services.AddScoped<ICatalogService, CatalogService>();
 }
 
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseSqlServer(configuration.GetConnectionString("IdentityDBContext")));
+
+builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        options.Password.RequiredLength = 6;
+        options.Password.RequireNonAlphanumeric = true;
+        options.Password.RequireDigit = true;
+        options.Password.RequireLowercase = true;
+        options.Password.RequireUppercase = true;
+        options.Lockout.AllowedForNewUsers = true;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+        options.Lockout.MaxFailedAccessAttempts = 5;
+    })
+    .AddEntityFrameworkStores<ApplicationDbContext>()
+    .AddDefaultTokenProviders();
+
+builder.Services.ConfigureApplicationCookie(options => options.LoginPath = "/Account/Login");
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+    options.ValidationInterval = TimeSpan.FromMinutes(30));
+
 builder.Services.AddScoped(sp => new CatalogDBContext(configuration.GetConnectionString("CatalogDBContext")));
 builder.Services.AddScoped<CatalogDBInitializer>();
 builder.Services.AddSingleton<CatalogItemHiLoGenerator>();
@@ -50,10 +75,21 @@ var app = builder.Build();
 
 WebHelper.HttpContextAccessor = app.Services.GetRequiredService<IHttpContextAccessor>();
 
+// Identity 2 created its database on first use; EnsureCreated keeps that and is a no-op when tables exist.
+try
+{
+    using var identityScope = app.Services.CreateScope();
+    identityScope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.EnsureCreated();
+}
+catch (Exception ex)
+{
+    app.Logger.LogError(ex, "Could not initialize the Identity database.");
+}
+
 if (!mockData)
 {
     using var scope = app.Services.CreateScope();
-    Database.SetInitializer<CatalogDBContext>(scope.ServiceProvider.GetRequiredService<CatalogDBInitializer>());
+    System.Data.Entity.Database.SetInitializer<CatalogDBContext>(scope.ServiceProvider.GetRequiredService<CatalogDBInitializer>());
 }
 
 var culture = new CultureInfo("en-US");
