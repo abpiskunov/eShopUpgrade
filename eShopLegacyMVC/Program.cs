@@ -28,6 +28,14 @@ builder.Services
     .AddJsonOptions(o => o.JsonSerializerOptions.PropertyNamingPolicy = null);
 
 builder.Services.AddOutputCache();
+// Replaces ApplicationInsights.config: request, dependency and exception telemetry. Enabled when
+// APPLICATIONINSIGHTS_CONNECTION_STRING or ApplicationInsights:ConnectionString is set (the legacy
+// config shipped without a key, so the site must also run without one).
+if (!string.IsNullOrEmpty(configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"])
+    || !string.IsNullOrEmpty(configuration["ApplicationInsights:ConnectionString"]))
+{
+    builder.Services.AddApplicationInsightsTelemetry();
+}
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession();
 

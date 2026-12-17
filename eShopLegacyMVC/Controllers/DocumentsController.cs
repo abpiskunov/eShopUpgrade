@@ -44,9 +44,10 @@ namespace eShopLegacyMVC.Controllers
         }
 
         [HttpPost]
-        public IActionResult UploadDocument(IFormFileCollection files)
+        public IActionResult UploadDocument()
         {
-            fileService.UploadFile(files);
+            // The view posts the field "fileInput"; accept every uploaded file whatever its field name.
+            fileService.UploadFile(Request.Form.Files);
             return RedirectToAction("Index");
         }
     }
