@@ -1,15 +1,14 @@
-﻿using eShopLegacy.Utilities;
 using eShopLegacyMVC.Services;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net;
-using System.Net.Http;
-using System.Runtime.Remoting.Messaging;
-using System.Web.Http;
 
 namespace eShopLegacyMVC.Controllers.WebApi
 {
-    public class BrandsController : ApiController
+    [ApiController]
+    [Route("api/[controller]")]
+    public class BrandsController : ControllerBase
     {
         private ICatalogService _service;
 
@@ -18,35 +17,58 @@ namespace eShopLegacyMVC.Controllers.WebApi
             _service = service;
         }
 
-        // GET api/<controller>
-        public IEnumerable<Models.CatalogBrand> Get()
+        // GET api/<controller>, api/<controller>/5 or api/<controller>?id=5
+        [HttpGet("{id?}")]
+        public IActionResult Get(string id)
         {
             var brands = _service.GetCatalogBrands();
-            return brands;
-        }
+            if (!TryGetId(id, out var brandId, out var invalid))
+            {
+                return invalid ? BadRequest() : Ok(brands);
+            }
 
-        // GET api/<controller>/5
-        public IHttpActionResult Get(int id)
-        {
-            var brands = _service.GetCatalogBrands();
-            var brand = brands.FirstOrDefault(x => x.Id == id);
+            var brand = brands.FirstOrDefault(x => x.Id == brandId);
             if (brand == null) return NotFound();
 
             return Ok(brand);
         }
 
-        [HttpDelete]
-        // DELETE api/<controller>/5
-        public IHttpActionResult Delete(int id)
+        // DELETE api/<controller>/5 or api/<controller>?id=5
+        [HttpDelete("{id?}")]
+        public IActionResult Delete(string id)
         {
-            var brandToDelete = _service.GetCatalogBrands().FirstOrDefault(x => x.Id == id);
+            if (!TryGetId(id, out var brandId, out var invalid))
+            {
+                return invalid ? BadRequest() : StatusCode(StatusCodes.Status405MethodNotAllowed);
+            }
+
+            var brandToDelete = _service.GetCatalogBrands().FirstOrDefault(x => x.Id == brandId);
             if (brandToDelete == null)
             {
-                return ResponseMessage(new HttpResponseMessage(HttpStatusCode.NotFound));
+                return NotFound();
             }
 
             // demo only - don't actually delete
-            return ResponseMessage(new HttpResponseMessage(HttpStatusCode.OK));
+            return Ok();
+        }
+
+        // The id comes from the route segment or the query string; a supplied but non-numeric id is invalid.
+        private bool TryGetId(string routeId, out int id, out bool invalid)
+        {
+            var raw = routeId;
+            if (raw == null && Request.Query.TryGetValue("id", out var queryId))
+            {
+                raw = queryId.ToString();
+            }
+
+            id = 0;
+            invalid = false;
+            if (raw == null) return false;
+
+            if (int.TryParse(raw, out id)) return true;
+
+            invalid = true;
+            return false;
         }
     }
 }
