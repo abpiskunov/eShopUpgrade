@@ -65,6 +65,18 @@ namespace eShopLegacyMVC.Test.Controllers
         }
 
         [TestMethod]
+        public void Index_WithPictureOutsidePics_ReturnsNotFound()
+        {
+            File.WriteAllBytes(Path.Combine(_contentRoot, "secret.png"), new byte[] { 1, 2, 3 });
+            var item = new CatalogItem { Id = 1, Name = "Evil", PictureFileName = Path.Combine("..", "secret.png") };
+            _mockCatalogService.Setup(s => s.FindCatalogItem(1)).Returns(item);
+
+            var result = _controller.Index(1);
+
+            Assert.IsInstanceOfType<NotFoundResult>(result);
+        }
+
+        [TestMethod]
         public void Index_WithValidItem_ReturnsFileResult()
         {
             // This test requires special handling because it accesses the file system

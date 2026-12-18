@@ -10,6 +10,11 @@ using Microsoft.Win32.SafeHandles;
 
 namespace eShopLegacyMVC.Services
 {
+    public class InvalidFilenameException : Exception
+    {
+        public InvalidFilenameException(string message) : base(message) { }
+    }
+
     public class FileService
     {
         private const int LOGON32_PROVIDER_DEFAULT = 0;
@@ -41,7 +46,24 @@ namespace eShopLegacyMVC.Services
         public byte[] DownloadFile(string filename)
         {            return RunImpersonated(() =>
             {
-                var path = Path.Combine(configuration.BasePath, filename);
+                if (string.IsNullOrEmpty(filename))
+                {
+                    throw new InvalidFilenameException("A file name is required.");
+                }
+
+                var root = Path.GetFullPath(configuration.BasePath);
+                if (!root.EndsWith(Path.DirectorySeparatorChar))
+                {
+                    root += Path.DirectorySeparatorChar;
+                }
+
+                var path = Path.GetFullPath(Path.Combine(root, filename));
+                var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+                if (!path.StartsWith(root, comparison))
+                {
+                    throw new InvalidFilenameException("The file is outside the allowed directory.");
+                }
+
                 return File.ReadAllBytes(path);
             });
         }
