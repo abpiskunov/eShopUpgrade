@@ -103,7 +103,26 @@ namespace eShopLegacyMVC.Test.Services
 
             // Act & Assert
             Assert.ThrowsExactly<FileNotFoundException>(() => _service.DownloadFile(nonExistingFile));
-        }        [TestMethod]
+        }
+
+        [TestMethod]
+        public void DownloadFile_OutsideBasePath_Throws()
+        {
+            var outsideName = "outside_" + Guid.NewGuid().ToString("N") + ".txt";
+            var outsidePath = Path.Combine(Path.GetTempPath(), outsideName);
+            File.WriteAllText(outsidePath, "secret");
+            try
+            {
+                Assert.ThrowsExactly<UnauthorizedAccessException>(() => _service.DownloadFile(Path.Combine("..", outsideName)));
+                Assert.ThrowsExactly<UnauthorizedAccessException>(() => _service.DownloadFile(outsidePath));
+            }
+            finally
+            {
+                File.Delete(outsidePath);
+            }
+        }
+
+        [TestMethod]
         public void UploadFile_WithHttpFilesCollection_DoesNotThrow()
         {
             // Arrange

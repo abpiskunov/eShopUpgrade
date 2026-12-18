@@ -25,10 +25,18 @@ namespace eShopLegacyMVC.Controllers
         }
 
         [OutputCache(VaryByQueryKeys = new[] { "filename" }, Duration = int.MaxValue)]
-        public FileResult Download(string filename)
+        public ActionResult Download(string filename)
         {
             var fileService = FileService.Create(configuration);
-            var file = fileService.DownloadFile(filename);
+            byte[] file;
+            try
+            {
+                file = fileService.DownloadFile(filename);
+            }
+            catch (System.Exception ex) when (ex is System.ArgumentException || ex is System.UnauthorizedAccessException)
+            {
+                return BadRequest();
+            }
             if (!ContentTypeProvider.TryGetContentType(filename, out var contentType))
             {
                 contentType = "application/octet-stream";
@@ -44,6 +52,7 @@ namespace eShopLegacyMVC.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public ActionResult UploadDocument()
         {
             var fileService = FileService.Create(configuration);

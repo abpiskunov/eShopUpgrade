@@ -39,7 +39,23 @@ namespace eShopLegacyMVC.Controllers
             if (item != null)
             {
                 var webRoot = Path.Combine(env.ContentRootPath, "Pics");
-                var path = Path.Combine(webRoot, item.PictureFileName);
+                var picsRoot = Path.GetFullPath(webRoot);
+                if (!picsRoot.EndsWith(Path.DirectorySeparatorChar))
+                {
+                    picsRoot += Path.DirectorySeparatorChar;
+                }
+
+                if (string.IsNullOrEmpty(item.PictureFileName))
+                {
+                    return NotFound();
+                }
+
+                var path = Path.GetFullPath(Path.Combine(picsRoot, item.PictureFileName));
+                var comparison = System.OperatingSystem.IsWindows() ? System.StringComparison.OrdinalIgnoreCase : System.StringComparison.Ordinal;
+                if (!path.StartsWith(picsRoot, comparison))
+                {
+                    return NotFound();
+                }
 
                 string imageFileExtension = Path.GetExtension(item.PictureFileName);
                 string mimetype = GetImageMimeTypeFromImageFileExtension(imageFileExtension);

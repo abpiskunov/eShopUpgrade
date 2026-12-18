@@ -41,7 +41,24 @@ namespace eShopLegacyMVC.Services
         public byte[] DownloadFile(string filename)
         {            return RunImpersonated(() =>
             {
-                var path = Path.Combine(configuration.BasePath, filename);
+                if (string.IsNullOrEmpty(filename))
+                {
+                    throw new ArgumentException("A file name is required.", nameof(filename));
+                }
+
+                var root = Path.GetFullPath(configuration.BasePath);
+                if (!root.EndsWith(Path.DirectorySeparatorChar))
+                {
+                    root += Path.DirectorySeparatorChar;
+                }
+
+                var path = Path.GetFullPath(Path.Combine(root, filename));
+                var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+                if (!path.StartsWith(root, comparison))
+                {
+                    throw new UnauthorizedAccessException("The file is outside the allowed directory.");
+                }
+
                 return File.ReadAllBytes(path);
             });
         }
