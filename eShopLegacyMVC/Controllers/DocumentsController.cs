@@ -33,7 +33,7 @@ namespace eShopLegacyMVC.Controllers
             {
                 file = fileService.DownloadFile(filename);
             }
-            catch (System.Exception ex) when (ex is System.ArgumentException || ex is System.UnauthorizedAccessException)
+            catch (InvalidFilenameException)
             {
                 return BadRequest();
             }

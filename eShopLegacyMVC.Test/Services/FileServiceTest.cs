@@ -113,8 +113,8 @@ namespace eShopLegacyMVC.Test.Services
             File.WriteAllText(outsidePath, "secret");
             try
             {
-                Assert.ThrowsExactly<UnauthorizedAccessException>(() => _service.DownloadFile(Path.Combine("..", outsideName)));
-                Assert.ThrowsExactly<UnauthorizedAccessException>(() => _service.DownloadFile(outsidePath));
+                Assert.ThrowsExactly<InvalidFilenameException>(() => _service.DownloadFile(Path.Combine("..", outsideName)));
+                Assert.ThrowsExactly<InvalidFilenameException>(() => _service.DownloadFile(outsidePath));
             }
             finally
             {
